@@ -30,7 +30,6 @@ export default [
       "quotes": ["error", "single"],
       "indent": ["error", 2],
 
-      "n/exports-style": ["error", "module.exports"],
       "n/file-extension-in-import": ["error", "always"],
       "n/prefer-promises/fs": "error", 
 
