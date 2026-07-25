@@ -2,21 +2,32 @@ import { Client } from 'minio';
 import { createReadStream } from 'fs';
 import { Readable } from 'stream';
 
+const required = (name) => {
+  const value = process.env[name];
+  if (!value) {
+    if (process.env.NODE_ENV === 'test') {
+      return 'test-placeholder';
+    }
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+};
+
 export const internalMinioClient = new Client({
   endPoint: process.env.MINIO_ENDPOINT || 'minio',
-  port: parseInt(process.env.MINIO_PORT) || 9000,
+  port: parseInt(process.env.MINIO_PORT, 10) || 9000,
   useSSL: false,
-  accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
-  secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
+  accessKey: required('MINIO_ACCESS_KEY'),
+  secretKey: required('MINIO_SECRET_KEY'),
   region: 'us-east-1',
 });
 
 const publicMinioClient = new Client({
   endPoint: process.env.MINIO_PUBLIC_ENDPOINT || 'localhost',
-  port: parseInt(process.env.MINIO_PUBLIC_PORT) || 9000,
+  port: parseInt(process.env.MINIO_PUBLIC_PORT, 10) || 9000,
   useSSL: false,
-  accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
-  secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
+  accessKey: required('MINIO_ACCESS_KEY'),
+  secretKey: required('MINIO_SECRET_KEY'),
   region: 'us-east-1',
 });
 
