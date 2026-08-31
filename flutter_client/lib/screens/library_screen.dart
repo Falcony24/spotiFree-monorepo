@@ -6,6 +6,7 @@ import 'package:spotifree/models/artist.dart';
 import 'package:spotifree/models/playlist.dart';
 import 'package:spotifree/providers/liked_provider.dart';
 import 'package:spotifree/providers/playlist_provider.dart';
+import 'package:spotifree/utils/constants.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -85,13 +86,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     LikedProvider<Artist> artistsProvider,
   ) {
     final t = AppLocalizations.of(context)!;
-
+    final bottomPadding = MediaQuery.of(context).padding.bottom + kPlayerHeight;
+    
     if (_selectedTab == 0) {
       if (playlistProvider.isLoading) {
         return const Center(child: CircularProgressIndicator());
       }
       return ListView(
-        padding: const EdgeInsets.only(bottom: 100),
+        padding: EdgeInsets.only(bottom: bottomPadding),
         children: [
           // Liked tracks
           _buildLibraryTile(
@@ -171,7 +173,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         return Center(child: Text(t.noLikedAlbums));
       }
       return ListView.builder(
-        padding: const EdgeInsets.only(bottom: 100),
+        padding: EdgeInsets.only(bottom: bottomPadding),
         itemCount: albumsProvider.objects.length,
         itemBuilder: (_, i) {
           final album = albumsProvider.objects[i];
@@ -192,7 +194,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         return Center(child: Text(t.noLikedArtists));
       }
       return ListView.builder(
-        padding: const EdgeInsets.only(bottom: 100),
+        padding: EdgeInsets.only(bottom: bottomPadding),
         itemCount: artistsProvider.objects.length,
         itemBuilder: (_, i) {
           final artist = artistsProvider.objects[i];

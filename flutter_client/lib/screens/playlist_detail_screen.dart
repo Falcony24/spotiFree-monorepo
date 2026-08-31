@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spotifree/l10n/app_localizations.dart';
 import 'package:spotifree/models/track.dart';
 import 'package:spotifree/providers/liked_provider.dart';
+import 'package:spotifree/utils/constants.dart';
 import 'package:spotifree/widgets/download_progress_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:spotifree/models/playlist.dart';
@@ -87,7 +88,12 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                       ? Center(
                           child: Text(t.emptyList, style: theme.textTheme.bodyLarge))
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 100),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            8,
+                            16,
+                            MediaQuery.of(context).padding.bottom + kPlayerHeight,
+                          ),
                           itemCount: likedTracks.length,
                           itemBuilder: (_, index) => TrackTile(
                             track: likedTracks[index],
@@ -161,7 +167,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 100),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom + kPlayerHeight,
+      ),
       itemCount: provider.tracks.length,
       itemBuilder: (_, index) => TrackTile(
         track: provider.tracks[index],

@@ -83,9 +83,6 @@ void main() async {
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)) {
-    final session = await AudioSession.instance;
-    await session.setActive(true);
-    await session.configure(AudioSessionConfiguration.music());
     await AudioService.init(
       builder: () => AudioServiceProvider(playerProvider: playerProvider),
       config: const AudioServiceConfig(

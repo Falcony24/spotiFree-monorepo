@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spotifree/l10n/app_localizations.dart';
+import 'package:spotifree/utils/constants.dart';
 import 'package:spotifree/utils/responsive.dart';
 import 'package:spotifree/widgets/album_grid_item.dart';
 import 'package:provider/provider.dart';
@@ -55,7 +56,12 @@ class _ArtistScreenState extends State<ArtistScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          MediaQuery.of(context).padding.bottom + kPlayerHeight,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

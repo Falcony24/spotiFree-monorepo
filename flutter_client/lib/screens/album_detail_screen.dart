@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spotifree/l10n/app_localizations.dart';
 import 'package:spotifree/models/track.dart';
 import 'package:spotifree/providers/liked_provider.dart';
+import 'package:spotifree/utils/constants.dart';
 import 'package:spotifree/widgets/download_progress_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:spotifree/models/album.dart';
@@ -225,7 +226,9 @@ class _AlbumDetailScreenContentState extends State<AlbumDetailScreenContent> {
     return RefreshIndicator(
       onRefresh: () => provider.fetchTracks(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom + kPlayerHeight,
+      ),
         itemCount: provider.tracks.length,
         itemBuilder: (ctx, index) {
           final track = provider.tracks[index];

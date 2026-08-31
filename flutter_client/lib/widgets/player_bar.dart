@@ -89,7 +89,7 @@ class PlayerBar extends StatelessWidget {
                 Container(
                   height: 4,
                   width: screenWidth,
-                  color: Colors.grey[800]?.withOpacity(0.5), 
+                  color: Colors.grey[800],
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Container(
