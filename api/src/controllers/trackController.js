@@ -4,13 +4,30 @@ import { getPresignedUrl, getObjectStream, getObjectMetadata } from '../services
 import downloadQueue from '../queues/downloadQueue.js';
 import mime from 'mime-types'; 
 async function getOrCreateTask(trackMbid) {
-  const [task, created] = await DownloadTask.findOrCreate({
-    where: { track_mbid: trackMbid },
-    defaults: { track_mbid: trackMbid, status: 'pending' },
-  });
-  if (created) {
-    await downloadQueue.add({ trackMbid: trackMbid, taskId: task.id });
+  let task;
+  let created;
+  try {
+    [task, created] = await DownloadTask.findOrCreate({
+      where: { track_mbid: trackMbid },
+      defaults: { track_mbid: trackMbid, status: 'pending' },
+    });
+  } catch (err) {
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      task = await DownloadTask.findOne({ where: { track_mbid: trackMbid } });
+      if (!task) throw err;
+      created = false;
+    } else {
+      throw err;
+    }
   }
+
+  if (created) {
+    await downloadQueue.add({ trackMbid: trackMbid, taskId: task.id }, { jobId: trackMbid });
+  } else if (task.status === 'failed') {
+    await task.update({ status: 'pending', retries: 0, updated_at: new Date() });
+    await downloadQueue.add({ trackMbid: trackMbid, taskId: task.id }, { jobId: trackMbid });
+  }
+
   return task;
 }
 

@@ -2,13 +2,14 @@ import ytdlp from 'yt-dlp-exec';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import crypto from 'crypto';
 import { uploadFile } from '../services/storage/minioClient.js';
 import { Recording, ArtistCreditName, Artist } from '../models/musicbrainz/index.js';
 import { DownloadTask } from '../models/index.js';
+import levenshtein from 'fast-levenshtein';
 
-const execAsync = promisify(exec);
+const MIN_SCORE = parseFloat(process.env.DOWNLOAD_MIN_SCORE || '0.5');
+const PARALLEL_DOWNLOADS = parseInt(process.env.DOWNLOAD_PARALLEL_CANDIDATES || '3', 10);
 
 export default async function processDownloadJob(job) {
   const { trackMbid, taskId } = job.data;
@@ -16,6 +17,13 @@ export default async function processDownloadJob(job) {
   let finalTempFilePath = null;
 
   try {
+    if (taskId) {
+      await DownloadTask.update(
+        { status: 'processing', updated_at: new Date() },
+        { where: { id: taskId } }
+      );
+    }
+
     const metadata = await getTrackMetadata(trackMbid);
     const candidates = await findYouTubeCandidates(metadata);
     if (!candidates.length) throw new Error('No YouTube results found');
@@ -24,17 +32,44 @@ export default async function processDownloadJob(job) {
     if (!fs.existsSync(jobTempDir)) fs.mkdirSync(jobTempDir, { recursive: true });
 
     let bestResult = null;
-    for (const candidate of candidates) {
-      const uniqueSuffix = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-      const candidateFilePath = path.join(jobTempDir, `candidate_${uniqueSuffix}.mp3`);
-      try {
-        await downloadFromYouTubeUrl(candidate.url, candidateFilePath);
-        finalTempFilePath = candidateFilePath;
-        bestResult = candidate;
-        break;
-      } catch (err) {
-        console.warn(`Failed to download ${candidate.title} (${candidate.url}): ${err.message}`);
-        if (fs.existsSync(candidateFilePath)) fs.unlinkSync(candidateFilePath);
+
+    const parallelBatch = candidates.slice(0, PARALLEL_DOWNLOADS);
+    const settled = await Promise.allSettled(
+      parallelBatch.map(async (candidate) => {
+        const uniqueSuffix = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const candidateOutputPath = path.join(jobTempDir, `candidate_${uniqueSuffix}`);
+        const downloadedPath = await downloadFromYouTubeUrl(candidate.url, candidateOutputPath);
+        return { candidate, downloadedPath };
+      })
+    );
+
+    settled.forEach((result, idx) => {
+      if (result.status === 'rejected') {
+        const candidate = parallelBatch[idx];
+        console.warn(`Failed to download ${candidate.title} (${candidate.url}): ${result.reason.message}`);
+      }
+    });
+
+    const successes = settled
+      .filter(r => r.status === 'fulfilled')
+      .map(r => r.value);
+
+    if (successes.length) {
+      const { candidate, downloadedPath } = successes[0];
+      finalTempFilePath = downloadedPath;
+      bestResult = candidate;
+    } else {
+      for (const candidate of candidates.slice(PARALLEL_DOWNLOADS)) {
+        const uniqueSuffix = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const candidateOutputPath = path.join(jobTempDir, `candidate_${uniqueSuffix}`);
+        try {
+          const downloadedPath = await downloadFromYouTubeUrl(candidate.url, candidateOutputPath);
+          finalTempFilePath = downloadedPath;
+          bestResult = candidate;
+          break;
+        } catch (err) {
+          console.warn(`Failed to download ${candidate.title} (${candidate.url}): ${err.message}`);
+        }
       }
     }
     if (!bestResult) throw new Error('All YouTube attempts failed');
@@ -86,29 +121,30 @@ export default async function processDownloadJob(job) {
   }
 }
 
-
 async function findYouTubeCandidates(metadata) {
-  const searchQuery = `${metadata.artist} - ${metadata.title}`;
+  const searchQuery = `${metadata.artist} ${metadata.title}`;
   console.log(`Searching YouTube for: ${searchQuery}`);
 
-  const command = `yt-dlp -J --flat-playlist "ytsearch30:${searchQuery}" --no-playlist`;
-  const { stdout, stderr } = await execAsync(command, { maxBuffer: 10 * 1024 * 1024 });
-  if (stderr) console.error('yt-dlp stderr:', stderr);
+  const entries = await ytdlp(`ytsearch30:${searchQuery}`, {
+    dumpSingleJson: true,
+    flatPlaylist: true,
+    noPlaylist: true,
+  });
 
-  const data = JSON.parse(stdout);
-  const entries = data.entries || [];
-  if (!entries.length) return [];
+  const list = entries?.entries || [];
+  if (!list.length) return [];
 
   const penalizingWords = ['live', 'concert', 'tour', 'performance', 'on stage', 'live at', 'acoustic', 'cover', 'remix', 'instrumental', 'koncert'];
   const rewardingWords = ['official', 'original', 'music video', 'audio', 'studio', 'video'];
 
-  const scored = entries.map(entry => {
-    const title = entry.title.toLowerCase();
-    const expected = `${metadata.artist} ${metadata.title}`.toLowerCase();
-    const expectedWords = new Set(expected.split(/\s+/));
-    const titleWords = new Set(title.split(/\s+/));
-    const common = [...expectedWords].filter(w => titleWords.has(w)).length;
-    const similarity = common / Math.max(expectedWords.size, titleWords.size);
+  const scored = list.map(entry => {
+    const title = (entry.title || '').toLowerCase();
+    const artistLower = metadata.artist.toLowerCase();
+    const titleLower = metadata.title.toLowerCase();
+
+    const artistSimilarity = stringSimilarity(artistLower, title);
+    const titleSimilarity = stringSimilarity(titleLower, title);
+    const similarity = artistSimilarity * 0.4 + titleSimilarity * 0.6;
 
     let durationScore = 1;
     if (metadata.duration && entry.duration) {
@@ -134,23 +170,36 @@ async function findYouTubeCandidates(metadata) {
     .filter(c => c.url && c.url.startsWith('http'))
     .sort((a, b) => b.totalScore - a.totalScore);
 
-  console.log(`Found ${validCandidates.length} candidates, best: ${validCandidates[0]?.title} (score ${validCandidates[0]?.totalScore.toFixed(3)})`);
-  return validCandidates;
+  const aboveThreshold = validCandidates.filter(c => c.totalScore >= MIN_SCORE);
+
+  const selected = aboveThreshold.length ? aboveThreshold : validCandidates.slice(0, 1);
+
+  console.log(`Found ${validCandidates.length} candidates, best: ${selected[0]?.title} (score ${selected[0]?.totalScore?.toFixed(3)})`);
+  return selected;
 }
 
-async function downloadFromYouTubeUrl(url, outputFilePath) {
-  const dir = path.dirname(outputFilePath);
+function stringSimilarity(a, b) {
+  if (!a || !b) return 0;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1;
+  return 1 - levenshtein.get(a, b) / maxLen;
+}
+
+async function downloadFromYouTubeUrl(url, outputBasePath) {
+  const dir = path.dirname(outputBasePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   await ytdlp(url, {
     extractAudio: true,
     audioFormat: 'mp3',
-    output: outputFilePath,
+    output: `${outputBasePath}.%(ext)s`,
     noPlaylist: true,
     preferFreeFormats: true,
     'js-runtime': 'node',
   });
-  if (!fs.existsSync(outputFilePath)) throw new Error('MP3 file not created');
-  return outputFilePath;
+
+  const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(outputBasePath)));
+  if (!files.length) throw new Error('MP3 file not created');
+  return path.join(dir, files[0]);
 }
 
 async function getTrackMetadata(trackMbid) {

@@ -33,59 +33,72 @@ export const search = async (req, res, next) => {
       ]
     });
 
+    const queries = [];
+
     if (!singleType || singleType === 'artist') {
-      const { count, rows: artists } = await Artist.findAndCountAll({
-        where: { name: { [Op.iLike]: searchTerm } },
-        limit: parsedLimit,
-        offset: parsedOffset,
-        attributes: ['gid', 'name'],
-        order: [['name', 'ASC']],
-      });
-      results.artists = {
-        data: artists.map(artist => ({
-          id: artist.gid,
-          name: artist.name,
-        })),
-        total: count,
-      };
+      queries.push(
+        Artist.findAndCountAll({
+          where: { name: { [Op.iLike]: searchTerm } },
+          limit: parsedLimit,
+          offset: parsedOffset,
+          attributes: ['gid', 'name'],
+          order: [['name', 'ASC']],
+        }).then(({ count, rows: artists }) => {
+          results.artists = {
+            data: artists.map(artist => ({
+              id: artist.gid,
+              name: artist.name,
+            })),
+            total: count,
+          };
+        })
+      );
     }
 
     if (!singleType || singleType === 'album') {
-      const { count, rows: albums } = await ReleaseGroup.findAndCountAll({
-        where: { name: { [Op.iLike]: searchTerm } },
-        limit: parsedLimit,
-        offset: parsedOffset,
-        include: [{ model: ArtistCredit, as: 'artistCredit', attributes: ['name'] }],
-        order: [['name', 'ASC']],
-      });
-      results.albums = {
-        data: albums.map(album => ({
-          id: album.gid,
-          title: album.name,
-          artist: album.artistCredit?.name || null,
-        })),
-        total: count,
-      };
+      queries.push(
+        ReleaseGroup.findAndCountAll({
+          where: { name: { [Op.iLike]: searchTerm } },
+          limit: parsedLimit,
+          offset: parsedOffset,
+          include: [{ model: ArtistCredit, as: 'artistCredit', attributes: ['name'] }],
+          order: [['name', 'ASC']],
+        }).then(({ count, rows: albums }) => {
+          results.albums = {
+            data: albums.map(album => ({
+              id: album.gid,
+              title: album.name,
+              artist: album.artistCredit?.name || null,
+            })),
+            total: count,
+          };
+        })
+      );
     }
 
     if (!singleType || singleType === 'track') {
-      const { count, rows: tracks } = await Recording.findAndCountAll({
-        where: { name: { [Op.iLike]: searchTerm } },
-        limit: parsedLimit,
-        offset: parsedOffset,
-        include: [{ model: ArtistCredit, as: 'artistCredit', attributes: ['name'] }],
-        order: [['name', 'ASC']],
-      });
-      results.tracks = {
-        data: tracks.map(track => ({
-          id: track.gid,
-          title: track.name,
-          artist: track.artistCredit?.name || null,
-          duration: track.length,
-        })),
-        total: count,
-      };
+      queries.push(
+        Recording.findAndCountAll({
+          where: { name: { [Op.iLike]: searchTerm } },
+          limit: parsedLimit,
+          offset: parsedOffset,
+          include: [{ model: ArtistCredit, as: 'artistCredit', attributes: ['name'] }],
+          order: [['name', 'ASC']],
+        }).then(({ count, rows: tracks }) => {
+          results.tracks = {
+            data: tracks.map(track => ({
+              id: track.gid,
+              title: track.name,
+              artist: track.artistCredit?.name || null,
+              duration: track.length,
+            })),
+            total: count,
+          };
+        })
+      );
     }
+
+    await Promise.all(queries);
 
     res.json(results);
   } catch (err) {
