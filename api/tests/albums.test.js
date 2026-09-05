@@ -18,7 +18,7 @@ afterAll(async () => {
 
 describe('Album Endpoints', () => {
   //
-    it('should get a specific album', async () => {
+  it('should get a specific album', async () => {
     const albumMbid = 'eb4db805-3c03-48d3-b6e7-0432de5f8bd3'; 
     const res = await request(app)
       .get(`/api/albums/${albumMbid}`)

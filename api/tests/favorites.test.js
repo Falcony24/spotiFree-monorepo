@@ -4,7 +4,7 @@ import { User } from '../src/models/index.js';
 import FavoriteArtist from '../src/models/FavoriteArtist.js';
 import FavoriteAlbum from '../src/models/FavoriteAlbum.js';
 import FavoriteTrack from '../src/models/FavoriteTrack.js';
-import { Recording, ArtistCredit, ReleaseGroup, Artist } from '../src/models/musicbrainz/index.js';
+import { Recording, ReleaseGroup, Artist } from '../src/models/musicbrainz/index.js';
 import jwt from 'jsonwebtoken';
 
 let authToken;

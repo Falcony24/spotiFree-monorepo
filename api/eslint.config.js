@@ -42,4 +42,24 @@ export default [
       "prefer-const": "error",
     },
   },
+
+  {
+    files: ["tests/**/*.js", "jest.setup.js", "jest.config.js"],
+    languageOptions: {
+      globals: {
+        describe: "readonly",
+        it: "readonly",
+        test: "readonly",
+        expect: "readonly",
+        beforeAll: "readonly",
+        afterAll: "readonly",
+        beforeEach: "readonly",
+        afterEach: "readonly",
+        jest: "readonly",
+      },
+    },
+    rules: {
+      "n/no-unpublished-import": "off",
+    },
+  },
 ];

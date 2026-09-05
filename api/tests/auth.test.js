@@ -8,8 +8,7 @@ import bcrypt from 'bcryptjs';
 describe('Auth Controller', () => {
   const uniqueSuffix = Date.now();
   let testUser;
-  let testPassword = 'password123';
-  let refreshTokenString;
+  const testPassword = 'password123';
 
   beforeAll(async () => {
     const hashed = await bcrypt.hash(testPassword, 10);
@@ -20,6 +19,7 @@ describe('Auth Controller', () => {
   });
 
   afterAll(async () => {
+    if (!testUser) return;
     await RefreshToken.destroy({ where: { user_id: testUser.id } });
     await User.destroy({ where: { id: testUser.id } });
   });
@@ -69,7 +69,6 @@ describe('Auth Controller', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body).toHaveProperty('accessToken');
       expect(res.body).toHaveProperty('refreshToken');
-      refreshTokenString = res.body.refreshToken;
     });
 
     it('should return 401 if user not found', async () => {
@@ -96,70 +95,70 @@ describe('Auth Controller', () => {
     });
   });
 
-describe('POST /api/auth/refresh', () => {
-  let currentRefreshToken;
+  describe('POST /api/auth/refresh', () => {
+    let currentRefreshToken;
 
-  beforeEach(async () => {
-    await RefreshToken.destroy({ where: { user_id: testUser.id } });
+    beforeEach(async () => {
+      await RefreshToken.destroy({ where: { user_id: testUser.id } });
 
-    const loginRes = await request(app)
-      .post('/api/auth/login')
-      .send({ username: testUser.username, password: testPassword });
-    currentRefreshToken = loginRes.body.refreshToken;
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ username: testUser.username, password: testPassword });
+      currentRefreshToken = loginRes.body.refreshToken;
+    });
+
+    it('should refresh tokens with valid refresh token', async () => {
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: currentRefreshToken });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toHaveProperty('accessToken');
+      expect(res.body).toHaveProperty('refreshToken');
+      expect(res.body.refreshToken).not.toBe(currentRefreshToken);
+    });
+
+    it('should return 400 if refresh token missing', async () => {
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .send({});
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toBe('Refresh token required');
+    });
+
+    it('should return 401 if refresh token is invalid (malformed)', async () => {
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: 'invalid.token.string' });
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toBe('Invalid or expired refresh token');
+    });
+
+    it('should return 401 if refresh token expired', async () => {
+      const expiredToken = jwt.sign(
+        { userId: testUser.id },
+        process.env.JWT_REFRESH_SECRET,
+        { expiresIn: '-1s' }
+      );
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: expiredToken });
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toBe('Invalid or expired refresh token');
+    });
+
+    it('should return 401 if refresh token already used', async () => {
+      const firstRes = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: currentRefreshToken });
+      expect(firstRes.statusCode).toBe(200);
+
+      const secondRes = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: currentRefreshToken });
+      expect(secondRes.statusCode).toBe(401);
+      expect(secondRes.body.error).toBe('Invalid refresh token');
+    });
   });
-
-  it('should refresh tokens with valid refresh token', async () => {
-    const res = await request(app)
-      .post('/api/auth/refresh')
-      .send({ refreshToken: currentRefreshToken });
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toHaveProperty('accessToken');
-    expect(res.body).toHaveProperty('refreshToken');
-    expect(res.body.refreshToken).not.toBe(currentRefreshToken);
-  });
-
-  it('should return 400 if refresh token missing', async () => {
-    const res = await request(app)
-      .post('/api/auth/refresh')
-      .send({});
-    expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe('Refresh token required');
-  });
-
-  it('should return 401 if refresh token is invalid (malformed)', async () => {
-    const res = await request(app)
-      .post('/api/auth/refresh')
-      .send({ refreshToken: 'invalid.token.string' });
-    expect(res.statusCode).toBe(401);
-    expect(res.body.error).toBe('Invalid or expired refresh token');
-  });
-
-  it('should return 401 if refresh token expired', async () => {
-    const expiredToken = jwt.sign(
-      { userId: testUser.id },
-      process.env.JWT_REFRESH_SECRET,
-      { expiresIn: '-1s' }
-    );
-    const res = await request(app)
-      .post('/api/auth/refresh')
-      .send({ refreshToken: expiredToken });
-    expect(res.statusCode).toBe(401);
-    expect(res.body.error).toBe('Invalid or expired refresh token');
-  });
-
-  it('should return 401 if refresh token already used', async () => {
-    const firstRes = await request(app)
-      .post('/api/auth/refresh')
-      .send({ refreshToken: currentRefreshToken });
-    expect(firstRes.statusCode).toBe(200);
-
-    const secondRes = await request(app)
-      .post('/api/auth/refresh')
-      .send({ refreshToken: currentRefreshToken });
-    expect(secondRes.statusCode).toBe(401);
-    expect(secondRes.body.error).toBe('Invalid refresh token');
-  });
-});
 
   describe('POST /api/auth/logout', () => {
     it('should logout and delete refresh token', async () => {

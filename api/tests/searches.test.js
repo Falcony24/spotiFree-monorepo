@@ -2,7 +2,6 @@ import request from 'supertest';
 import app from '../src/app.js';
 import { User } from '../src/models/index.js';
 import jwt from 'jsonwebtoken';
-import { Artist, ReleaseGroup, Recording, ArtistCredit } from '../src/models/musicbrainz/index.js';
 
 let authToken;
 let userId;
