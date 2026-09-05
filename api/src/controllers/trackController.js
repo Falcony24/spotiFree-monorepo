@@ -94,11 +94,16 @@ export const getTaskStatus = async (req, res, next) => {
     const result = {
       taskId: task.id,
       status: task.status,
-      source_url: task.source_url, 
+      source_url: task.source_url,
     };
 
     if (task.status === 'completed' && task.source_url) {
+      result.progress = 100;
       result.streamUrl = await getPresignedUrl(task.source_url, 15 * 60);
+    } else {
+      const job = await downloadQueue.getJob(String(task.track_mbid));
+      result.progress = job ? await job.progress() : 0;
+      result.attemptsMade = job ? job.attemptsMade : task.retries;
     }
 
     res.json(result);

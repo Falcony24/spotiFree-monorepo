@@ -23,10 +23,14 @@ export default async function processDownloadJob(job) {
         { where: { id: taskId } }
       );
     }
+    await job.progress(5);
 
     const metadata = await getTrackMetadata(trackMbid);
+    await job.progress(20);
+
     const candidates = await findYouTubeCandidates(metadata);
     if (!candidates.length) throw new Error('No YouTube results found');
+    await job.progress(35);
 
     jobTempDir = path.join(os.tmpdir(), `download-job-${taskId}`);
     if (!fs.existsSync(jobTempDir)) fs.mkdirSync(jobTempDir, { recursive: true });
@@ -75,6 +79,7 @@ export default async function processDownloadJob(job) {
     if (!bestResult) throw new Error('All YouTube attempts failed');
 
     console.log(`Downloaded to ${finalTempFilePath}`);
+    await job.progress(80);
 
     const objectKey = `audio/${trackMbid}.mp3`;
     const encodeHeaderValue = (value) => {
@@ -99,6 +104,7 @@ export default async function processDownloadJob(job) {
       },
       { where: { id: taskId } }
     );
+    await job.progress(100);
 
     return { success: true, objectKey };
   } catch (error) {

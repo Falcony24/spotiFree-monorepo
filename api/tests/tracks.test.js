@@ -85,6 +85,7 @@ describe('Track Endpoints', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body.taskId).toBe(task.id);
       expect(['pending', 'processing', 'completed', 'failed']).toContain(res.body.status);
+      expect(res.body).toHaveProperty('progress');
     });
 
     it('should return 404 for unknown task', async () => {
