@@ -1,3 +1,4 @@
+export { default as sequelize } from '../config/database.js';
 export { default as User } from './User.js';
 export { default as RefreshToken } from './RefreshToken.js';
 export { default as Playlist } from './Playlist.js';

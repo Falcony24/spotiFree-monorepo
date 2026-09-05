@@ -1,6 +1,7 @@
 import { Artist, ReleaseGroup, Recording, ArtistCredit, ArtistCreditName } from '../models/musicbrainz/index.js';
 import { Op } from 'sequelize';
-import sequelize from '../config/database.js'; 
+import sequelize from '../config/database.js';
+import { withCache, TTLS } from '../services/cache/redisClient.js';
 
 const getArtistCreditIds = async (artistId) => {
   const rows = await ArtistCreditName.findAll({
@@ -14,9 +15,12 @@ const getArtistCreditIds = async (artistId) => {
 export const getArtist = async (req, res, next) => {
   try {
     const { mbid } = req.params;
-    const artist = await Artist.findOne({
-      where: { gid: mbid },
-      attributes: ['gid', 'name', 'sort_name', 'begin_date_year', 'end_date_year', 'comment']
+    const artist = await withCache(`mb:artist:${mbid}`, TTLS.mbEntity, async () => {
+      return await Artist.findOne({
+        where: { gid: mbid },
+        attributes: ['gid', 'name', 'sort_name', 'begin_date_year', 'end_date_year', 'comment'],
+        raw: true,
+      });
     });
     if (!artist) return res.status(404).json({ error: 'Artist not found' });
     res.json(artist);

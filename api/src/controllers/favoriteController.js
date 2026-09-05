@@ -175,17 +175,17 @@ export const deleteFavorite = async (req, res, next) => {
     let deletedCount = 0;
 
     switch (type) {
-      case 'track':
-        deletedCount = await FavoriteTrack.destroy({ where: { gid: id, user_id: userId } });
-        break;
-      case 'album':
-        deletedCount = await FavoriteAlbum.destroy({ where: { gid: id, user_id: userId } });
-        break;
-      case 'artist':
-        deletedCount = await FavoriteArtist.destroy({ where: { gid: id, user_id: userId } });
-        break;
-      default:
-        return res.status(400).json({ error: 'Invalid type' });
+    case 'track':
+      deletedCount = await FavoriteTrack.destroy({ where: { gid: id, user_id: userId } });
+      break;
+    case 'album':
+      deletedCount = await FavoriteAlbum.destroy({ where: { gid: id, user_id: userId } });
+      break;
+    case 'artist':
+      deletedCount = await FavoriteArtist.destroy({ where: { gid: id, user_id: userId } });
+      break;
+    default:
+      return res.status(400).json({ error: 'Invalid type' });
     }
 
     if (deletedCount === 0) {

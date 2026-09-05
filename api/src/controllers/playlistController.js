@@ -109,11 +109,11 @@ export const getPlaylist = async (req, res, next) => {
       added_at: pt.created_at,
       track: recordingMap[pt.track_mbid]
         ? {
-            id: recordingMap[pt.track_mbid].gid,
-            title: recordingMap[pt.track_mbid].name,
-            artist: recordingMap[pt.track_mbid].artistCredit?.name || 'Unknown',
-            duration: recordingMap[pt.track_mbid].length,
-          }
+          id: recordingMap[pt.track_mbid].gid,
+          title: recordingMap[pt.track_mbid].name,
+          artist: recordingMap[pt.track_mbid].artistCredit?.name || 'Unknown',
+          duration: recordingMap[pt.track_mbid].length,
+        }
         : null,
     }));
 

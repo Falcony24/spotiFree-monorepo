@@ -1,4 +1,5 @@
 import { Recording } from '../models/musicbrainz/index.js';
+import { withCache, TTLS } from '../services/cache/redisClient.js';
 import { DownloadTask } from '../models/index.js';
 import { getPresignedUrl, getObjectStream, getObjectMetadata } from '../services/storage/minioClient.js';
 import downloadQueue from '../queues/downloadQueue.js';
@@ -34,7 +35,9 @@ async function getOrCreateTask(trackMbid) {
 export const stream = async (req, res, next) => {
   try {
     const { mbid } = req.params;
-    const recording = await Recording.findOne({ where: { gid: mbid } });
+    const recording = await withCache(`mb:recording:${mbid}`, TTLS.mbEntity, () =>
+      Recording.findOne({ where: { gid: mbid }, raw: true })
+    );
     if (!recording) return res.status(404).json({ error: 'Track not found' });
     const task = await getOrCreateTask(mbid);
     if (task.status !== 'completed' || !task.source_url) {

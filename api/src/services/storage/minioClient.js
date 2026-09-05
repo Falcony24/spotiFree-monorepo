@@ -78,15 +78,16 @@ export const getObjectMetadata = async (objectKey) => {
 };
 
 export const getObjectStream = async (objectKey, rangeHeader) => {
-  const options = {};
   if (rangeHeader) {
     const range = parseRange(rangeHeader);
     if (range) {
-      options.start = range.start;
-      options.end = range.end;
+      const length = range.end !== undefined ? range.end - range.start + 1 : undefined;
+      return length !== undefined
+        ? internalMinioClient.getPartialObject(BUCKET_NAME, objectKey, range.start, length)
+        : internalMinioClient.getPartialObject(BUCKET_NAME, objectKey, range.start);
     }
   }
-  return internalMinioClient.getObject(BUCKET_NAME, objectKey, options);
+  return internalMinioClient.getObject(BUCKET_NAME, objectKey);
 };
 
 function parseRange(header) {
