@@ -1,5 +1,5 @@
 import './loadEnv.js';
-import downloadQueue from './queues/downloadQueue.js';
+import downloadQueue, { moveToDeadLetter } from './queues/downloadQueue.js';
 import processDownloadJob from './jobs/processDownload.js';
 import { initBucket } from './services/storage/minioClient.js';
 
@@ -20,12 +20,32 @@ downloadQueue.on('completed', (job, result) => {
   console.log(`Job ${job.id} completed, result:`, result);
 });
 
-downloadQueue.on('failed', (job, err) => {
-  console.error(`Job ${job.id} failed:`, err);
+downloadQueue.on('failed', async (job, err) => {
+  const attempts = job.opts.attempts || 1;
+  const permanentlyFailed = job.attemptsMade >= attempts;
+
+  console.error(
+    `Job ${job.id} failed (attempt ${job.attemptsMade}/${attempts}): ${err.message}`
+  );
+
+  if (permanentlyFailed) {
+    try {
+      await moveToDeadLetter(job, err);
+    } catch (dlqErr) {
+      console.error(`Failed to move job ${job.id} to DLQ:`, dlqErr);
+    }
+  }
 });
 
 downloadQueue.on('stalled', (job) => {
-  console.warn(`Job ${job.id} stalled, will be retried`);
+  console.warn(
+    `Job ${job.id} stalled (attempt ${job.attemptsMade}); ` +
+    'it will be retried once, then moved to the dead-letter queue'
+  );
+});
+
+downloadQueue.on('progress', (job, progress) => {
+  console.log(`Job ${job.id} progress: ${progress}%`);
 });
 
 console.log(`Worker started (concurrency ${concurrency}), waiting for jobs...`);
