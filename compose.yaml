@@ -20,13 +20,50 @@ services:
     networks:
       - spotiFree_network
 
+  # Isolated test database: separate volume and host port, seeded with
+  # minimal MusicBrainz fixtures. Start with: docker compose --profile test up -d
+  db-test:
+    image: postgres:15-alpine
+    container_name: spotiFree_db_test
+    profiles: ["test"]
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: spotify_test
+    ports:
+      - "5433:5432"
+    volumes:
+      - db_test_data:/var/lib/postgresql/data
+      - ./init-db/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql:ro
+      - ./init-db/02_create_primary_keys.sql:/docker-entrypoint-initdb.d/02_create_primary_keys.sql:ro
+      - ./init-db/03_create_foreign_keys.sql:/docker-entrypoint-initdb.d/03_create_foreign_keys.sql:ro
+      - ./api/tests/fixtures/seed.sql:/docker-entrypoint-initdb.d/99_seed_fixtures.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d spotify_test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - spotiFree_network
+
+  redis-test:
+    image: redis:alpine
+    container_name: spotiFree_redis_test
+    profiles: ["test"]
+    restart: "no"
+    ports:
+      - "6380:6379"
+    networks:
+      - spotiFree_network
+
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: spotiFree_pgadmin
     restart: always
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@example.com
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
     ports:
       - "5050:80"
     depends_on:
@@ -44,14 +81,14 @@ services:
         condition: service_healthy
     volumes:
       - ./dumps:/dumps:ro
-      - ./import.sh:/import.sh:ro
+      - ./importer.sh:/importer.sh:ro
     environment:
       PGHOST: db
       PGPORT: 5432
       PGDATABASE: ${POSTGRES_DB}
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
-    entrypoint: ["sh", "/import.sh"]
+    entrypoint: ["sh", "/importer.sh"]
     networks:
       - spotiFree_network
     restart: "no"
@@ -129,6 +166,8 @@ services:
     image: redis:alpine
     container_name: spotiFree_redis
     restart: always
+    ports:
+      - "6379:6379"
     networks:
       - spotiFree_network
 
@@ -163,6 +202,7 @@ services:
 
 volumes:
   db_data:
+  db_test_data:
   pgadmin_data:
   minio_data:
 

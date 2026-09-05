@@ -46,6 +46,12 @@ CREATE INDEX recording_tag_idx_tag ON recording_tag (tag);
 CREATE INDEX rating_raw_idx_entity ON rating_raw (entity_type, entity_id);
 
 CREATE INDEX idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
+CREATE INDEX idx_playlist_tracks_mbid ON playlist_tracks(track_mbid);
+CREATE INDEX idx_playlists_user ON playlists(user_id);
+CREATE INDEX idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE INDEX idx_favorite_tracks_track ON favorite_tracks(track_id);
+CREATE INDEX idx_favorite_albums_album ON favorite_albums(album_id);
+CREATE INDEX idx_favorite_artists_artist ON favorite_artists(artist_id);
 CREATE INDEX idx_download_tasks_status ON download_tasks(status);
 
 COMMIT;
@@ -55,3 +61,12 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX CONCURRENTLY artist_name_trgm ON artist USING gin (name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY release_group_name_trgm ON release_group USING gin (name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY recording_name_trgm ON recording USING gin (name gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
+CREATE INDEX IF NOT EXISTS idx_playlist_tracks_mbid ON playlist_tracks(track_mbid);
+CREATE INDEX IF NOT EXISTS idx_playlists_user ON playlists(user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_favorite_tracks_track ON favorite_tracks(track_id);
+CREATE INDEX IF NOT EXISTS idx_favorite_albums_album ON favorite_albums(album_id);
+CREATE INDEX IF NOT EXISTS idx_favorite_artists_artist ON favorite_artists(artist_id);
+CREATE INDEX IF NOT EXISTS idx_download_tasks_status ON download_tasks(status);
