@@ -36,12 +36,12 @@ const admin = new Client({ ...baseConfig, database: 'postgres' });
 await admin.connect();
 
 const { rows } = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [TEST_DB]);
-if (!rows.length) {
-  console.log(`Creating database ${TEST_DB}...`);
-  await admin.query(`CREATE DATABASE ${TEST_DB}`);
-} else {
-  console.log(`Database ${TEST_DB} already exists.`);
+if (rows.length) {
+  console.log(`Dropping existing database ${TEST_DB}...`);
+  await admin.query(`DROP DATABASE ${TEST_DB} WITH (FORCE)`);
 }
+console.log(`Creating database ${TEST_DB}...`);
+await admin.query(`CREATE DATABASE ${TEST_DB}`);
 await admin.end();
 
 const db = new Client({ ...baseConfig, database: TEST_DB });

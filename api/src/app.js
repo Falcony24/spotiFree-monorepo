@@ -16,22 +16,30 @@ import artistRoutes from './routes/artist.js';
 import userRoutes from './routes/users.js';
 
 import errorHandler from'./middlewares/errorHandler.js';
+import { liveness, readiness } from './controllers/healthController.js';
+import swaggerUi from 'swagger-ui-express';
+import YAML from 'yamljs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const openapiSpec = YAML.load(path.join(__dirname, '../docs/openapi.yaml'));
 
 const app = express();
 
 const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, 
-  max: 100,                 
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 100000 : 100,
   standardHeaders: true,
   legacyHeaders: false,
 });
-  
+
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
 if (process.env.NODE_ENV !== 'test') app.use(morgan('combined'));
 
-// app.use('/api', generalLimiter);
+app.use('/api', generalLimiter);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/playlists', playlistRoutes);
@@ -43,6 +51,11 @@ app.use('/api/artists', artistRoutes);
 app.use('/api/me', userRoutes);
 
 app.get('/health', (req, res) => res.send('OK'));
+app.get('/health/live', liveness);
+app.get('/health/ready', readiness);
+
+app.get('/docs/openapi.json', (req, res) => res.json(openapiSpec));
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
 app.use(errorHandler);
 

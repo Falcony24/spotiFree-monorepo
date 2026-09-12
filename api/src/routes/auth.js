@@ -1,6 +1,8 @@
 import express from 'express';
 import * as authController from '../controllers/authController.js';
 import rateLimit from 'express-rate-limit';
+import { validate } from '../middlewares/validate.js';
+import { registerSchema, loginSchema, refreshSchema } from '../validators/schemas.js';
 
 const router = express.Router();
 
@@ -12,11 +14,11 @@ const mutateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// router.use(mutateLimiter);
+router.use(mutateLimiter);
 
-router.post('/register', authController.register);
-router.post('/login', authController.login);
-router.post('/refresh', authController.refresh);
+router.post('/register', validate(registerSchema), authController.register);
+router.post('/login', validate(loginSchema), authController.login);
+router.post('/refresh', validate(refreshSchema), authController.refresh);
 router.post('/logout', authController.logout);
 
 export default router;

@@ -1,0 +1,470 @@
+openapi: 3.0.3
+info:
+  title: spotiFree API
+  version: 1.0.0
+  description: Music streaming API backed by MusicBrainz metadata, YouTube downloads and MinIO storage.
+servers:
+  - url: /api
+    description: Main API
+  - url: /
+    description: Infrastructure endpoints (health)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Artist:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Album:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        artist: { type: string, nullable: true }
+    Track:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        artist: { type: string, nullable: true }
+        duration: { type: integer, nullable: true }
+    Playlist:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        is_public: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TaskStatus:
+      type: object
+      properties:
+        taskId: { type: integer }
+        status: { type: string, enum: [pending, processing, completed, failed] }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        attemptsMade: { type: integer }
+        source_url: { type: string, nullable: true }
+        streamUrl: { type: string }
+    Tokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+  parameters:
+    limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    offset:
+      in: query
+      name: offset
+      schema: { type: integer, minimum: 0, default: 0 }
+    mbid:
+      in: path
+      name: mbid
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tokens' }
+        '400': { description: Validation failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Username taken }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tokens' }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Rotate tokens
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tokens' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Invalidate refresh token
+      responses:
+        '204': { description: No content }
+  /search:
+    get:
+      tags: [search]
+      summary: Search artists, albums and tracks
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string, enum: [artist, album, track] }
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Results grouped by type
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  artists: { $ref: '#/components/schemas/Album' }
+                  albums: { type: object }
+                  tracks: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /artists/{mbid}:
+    get:
+      tags: [artists]
+      summary: Get artist by MBID
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }]
+      responses:
+        '200':
+          description: Artist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artist' }
+        '404': { description: Not found }
+  /artists/{mbid}/albums:
+    get:
+      tags: [artists]
+      summary: List artist albums
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }, { $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      responses:
+        '200': { description: Paginated albums }
+  /artists/{mbid}/tracks:
+    get:
+      tags: [artists]
+      summary: List artist tracks
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }, { $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      responses:
+        '200': { description: Paginated tracks }
+  /albums/{mbid}:
+    get:
+      tags: [albums]
+      summary: Get album by MBID
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }]
+      responses:
+        '200': { description: Album }
+        '404': { description: Not found }
+  /albums:
+    get:
+      tags: [albums]
+      summary: Paginated album list
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc] }
+      responses:
+        '200': { description: Paginated albums }
+  /albums/{mbid}/tracks:
+    get:
+      tags: [albums]
+      summary: Track listing of an album
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }]
+      responses:
+        '200':
+          description: Ordered tracks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Track' }
+  /tracks/{mbid}/stream:
+    get:
+      tags: [tracks]
+      summary: Get a presigned stream URL (queues download if needed)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/mbid' }]
+      responses:
+        '200':
+          description: Stream URL for a completed download
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { streamUrl: { type: string } }
+        '202':
+          description: Download queued/in progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  taskId: { type: integer }
+                  status: { type: string }
+        '404': { description: Track not found }
+  /tracks/{mbid}/audio:
+    get:
+      tags: [tracks]
+      summary: Stream audio bytes (supports Range)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/mbid'
+        - in: header
+          name: Range
+          schema: { type: string, example: 'bytes=0-1023' }
+      responses:
+        '200': { description: audio/mpeg bytes }
+        '202': { description: Download queued/in progress }
+        '404': { description: Audio not available }
+  /tracks/tasks/{taskId}:
+    get:
+      tags: [tracks]
+      summary: Download task status with live progress
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Task status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskStatus' }
+        '404': { description: Task not found }
+  /playlists:
+    get:
+      tags: [playlists]
+      summary: List own playlists
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      responses:
+        '200': { description: Paginated playlists }
+    post:
+      tags: [playlists]
+      summary: Create playlist
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                description: { type: string }
+                is_public: { type: boolean }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+  /playlists/{gid}:
+    get:
+      tags: [playlists]
+      summary: Get playlist with tracks (owner or public)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: gid
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Playlist with tracks }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+    put:
+      tags: [playlists]
+      summary: Update playlist
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [playlists]
+      summary: Delete playlist
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: No content }
+  /playlists/{gid}/tracks:
+    post:
+      tags: [playlists]
+      summary: Add track (optionally at explicit position)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [track_mbid]
+              properties:
+                track_mbid: { type: string, format: uuid }
+                position: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Added }
+        '404': { description: Track not found in MusicBrainz }
+    put:
+      tags: [playlists]
+      summary: Reorder tracks
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [track_mbid, position]
+                properties:
+                  track_mbid: { type: string, format: uuid }
+                  position: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Reordered }
+        '400': { description: Invalid payload }
+  /playlists/{gid}/tracks/{track_mbid}:
+    delete:
+      tags: [playlists]
+      summary: Remove track from playlist
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: No content }
+        '404': { description: Track not in playlist }
+  /favorites:
+    get:
+      tags: [favorites]
+      summary: List favorites by type
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: type
+          required: true
+          schema: { type: string, enum: [artist, album, track] }
+      responses:
+        '200': { description: Favorites }
+    post:
+      tags: [favorites]
+      summary: Add favorite
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_type, item_mbid]
+              properties:
+                item_type: { type: string, enum: [artist, album, track] }
+                item_mbid: { type: string, format: uuid }
+      responses:
+        '201': { description: Added }
+        '409': { description: Already favorite }
+  /favorites/{id}:
+    delete:
+      tags: [favorites]
+      summary: Remove favorite
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: type
+          required: true
+          schema: { type: string, enum: [artist, album, track] }
+      responses:
+        '204': { description: No content }
+        '404': { description: Favorite not found }
+  /me:
+    get:
+      tags: [users]
+      summary: Current user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Profile }
+    put:
+      tags: [users]
+      summary: Update username
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [users]
+      summary: Delete account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: No content }
+  /health/live:
+    get:
+      tags: [health]
+      summary: Liveness probe
+      responses:
+        '200': { description: Process alive }
+  /health/ready:
+    get:
+      tags: [health]
+      summary: Readiness probe (checks DB, Redis, MinIO)
+      responses:
+        '200': { description: All dependencies healthy }
+        '503': { description: One or more dependencies failing }
