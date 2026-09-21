@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:spotifree/models/track.dart';
@@ -11,6 +12,8 @@ import 'package:spotifree/main.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotifree/data/services/tracks_service.dart';
+
+enum PlayerRepeatMode { off, all, one }
 
 class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   final PlayerService _playerService = PlayerService();
@@ -26,6 +29,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   DownloadedTracksProvider? _downloadedProvider;
   List<Track> _queue = [];
   int _currentIndex = -1;
+  bool _isShuffled = false;
+  PlayerRepeatMode _repeatMode = PlayerRepeatMode.off;
+  final _random = Random();
 
   Track? get currentTrack => _currentTrack;
   bool get isPlaying => _isPlaying;
@@ -36,13 +42,30 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     final val = _position.inMilliseconds / _duration.inMilliseconds;
     return val.clamp(0.0, 1.0);
   }
+
   double _volume = 1.0;
   double get volume => _volume;
   List<Track> get queue => List.unmodifiable(_queue);
   int get currentIndex => _currentIndex;
-  bool get hasNext => _currentIndex < _queue.length - 1;
-  bool get hasPrevious => _currentIndex > 0;
-  
+  bool get hasNext =>
+      _repeatMode == PlayerRepeatMode.all ||
+      _isShuffled ||
+      _currentIndex < _queue.length - 1;
+  bool get hasPrevious => _queue.length > 1 && _currentTrack != null;
+  bool get isShuffled => _isShuffled;
+  PlayerRepeatMode get repeatMode => _repeatMode;
+
+  void toggleShuffle() {
+    _isShuffled = !_isShuffled;
+    notifyListeners();
+  }
+
+  void cycleRepeatMode() {
+    _repeatMode = PlayerRepeatMode
+        .values[(_repeatMode.index + 1) % PlayerRepeatMode.values.length];
+    notifyListeners();
+  }
+
   SharedPreferences? _prefs;
   Timer? _saveTimer;
   bool _isRestoring = false;
@@ -72,12 +95,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     });
     _completeSubscription = _playerService.onComplete.listen((_) {
-      if (hasNext) {
+      if (_repeatMode == PlayerRepeatMode.one && _currentTrack != null) {
+        _play(_currentTrack!);
+      } else if (hasNext) {
         next();
       } else {
         _currentTrack = null;
         _isPlaying = false;
-        _saveCurrentState(); 
+        _saveCurrentState();
         notifyListeners();
       }
     });
@@ -140,13 +165,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _preloadTrack(Track track, int seekMs) async {
     try {
       String? localPath;
-      if (_downloadedProvider != null && _downloadedProvider!.isDownloaded(track.id)) {
+      if (_downloadedProvider != null &&
+          _downloadedProvider!.isDownloaded(track.id)) {
         localPath = _downloadedProvider!.getFilePath(track.id);
       }
-      if (localPath == null) return; 
+      if (localPath == null) return;
 
       final source = Uri.file(localPath).toString();
-      await _playerService.setSourceAndSeek(source, Duration(milliseconds: seekMs));
+      await _playerService.setSourceAndSeek(
+        source,
+        Duration(milliseconds: seekMs),
+      );
     } catch (e) {
       debugPrint('Preload error: $e');
       _currentTrack = null;
@@ -164,7 +193,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _saveCurrentState() async {
     if (_prefs == null) return;
     if (_currentTrack != null) {
-      await _prefs!.setString('last_track', jsonEncode(_currentTrack!.toJson()));
+      await _prefs!.setString(
+        'last_track',
+        jsonEncode(_currentTrack!.toJson()),
+      );
       await _prefs!.setInt('last_position', _position.inMilliseconds);
 
       if (_queue.isNotEmpty) {
@@ -180,7 +212,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void updateDependencies(ModeProvider mode, DownloadedTracksProvider downloaded) {
+  void updateDependencies(
+    ModeProvider mode,
+    DownloadedTracksProvider downloaded,
+  ) {
     _modeProvider = mode;
     _downloadedProvider = downloaded;
   }
@@ -207,12 +242,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _currentTaskId = null;
     _currentTrack = track;
-    _saveCurrentState(); 
+    _saveCurrentState();
     notifyListeners();
 
     try {
       if (_modeProvider != null && _modeProvider!.isOfflineMode) {
-        if (_downloadedProvider == null || !_downloadedProvider!.isDownloaded(track.id)) {
+        if (_downloadedProvider == null ||
+            !_downloadedProvider!.isDownloaded(track.id)) {
           throw Exception('Offline mode: track not downloaded');
         }
         final localPath = _downloadedProvider!.getFilePath(track.id);
@@ -225,7 +261,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
 
       String? localPath;
-      if (_downloadedProvider != null && _downloadedProvider!.isDownloaded(track.id)) {
+      if (_downloadedProvider != null &&
+          _downloadedProvider!.isDownloaded(track.id)) {
         localPath = _downloadedProvider!.getFilePath(track.id);
       }
       if (localPath != null) {
@@ -243,7 +280,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     } on PendingException catch (e) {
       _currentTaskId = e.taskId;
       scaffoldMessengerKey.currentState?.showSnackBar(
-        const SnackBar(content: Text('Utwór jest przetwarzany, proszę czekać...')),
+        const SnackBar(
+          content: Text('Utwór jest przetwarzany, proszę czekać...'),
+        ),
       );
       if (!_isPolling) {
         _isPolling = true;
@@ -310,29 +349,54 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void next() {
-    if (hasNext) {
+    if (!hasNext || _queue.isEmpty) return;
+    if (_isShuffled && _queue.length > 1) {
+      int nextIndex;
+      do {
+        nextIndex = _random.nextInt(_queue.length);
+      } while (nextIndex == _currentIndex);
+      _currentIndex = nextIndex;
+    } else if (_currentIndex < _queue.length - 1) {
       _currentIndex++;
-      playCurrent();
+    } else {
+      _currentIndex = 0;
     }
+    playCurrent();
   }
 
   void previous() {
-    if (hasPrevious) {
+    if (_currentTrack == null || _queue.isEmpty) return;
+    if (_position > const Duration(seconds: 3)) {
+      seekTo(Duration.zero);
+      return;
+    }
+    if (_isShuffled && _queue.length > 1) {
+      int prevIndex;
+      do {
+        prevIndex = _random.nextInt(_queue.length);
+      } while (prevIndex == _currentIndex);
+      _currentIndex = prevIndex;
+      playCurrent();
+      return;
+    }
+    if (_currentIndex > 0) {
       _currentIndex--;
       playCurrent();
+    } else {
+      seekTo(Duration.zero);
     }
   }
 
   Future<void> pause() async => _playerService.pause();
   Future<void> resume() async {
-  if (_currentTrack != null && _queue.isEmpty) {
-    _queue = [_currentTrack!];
-    _currentIndex = 0;
-    await playCurrent();
-  } else {
-    await _playerService.resume();
+    if (_currentTrack != null && _queue.isEmpty) {
+      _queue = [_currentTrack!];
+      _currentIndex = 0;
+      await playCurrent();
+    } else {
+      await _playerService.resume();
+    }
   }
-}
 
   Future<void> stop() async {
     await _playerService.stop();
@@ -347,7 +411,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _currentTaskId = null;
     _queue = [];
     _currentIndex = -1;
-    _saveCurrentState(); 
+    _saveCurrentState();
     notifyListeners();
   }
 
@@ -360,7 +424,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> toggleLikeCurrentTrack(BuildContext context) async {
     if (_currentTrack != null) {
-      final likedProvider = Provider.of<LikedProvider<Track>>(context, listen: false);
+      final likedProvider = Provider.of<LikedProvider<Track>>(
+        context,
+        listen: false,
+      );
       await likedProvider.toggleLike(_currentTrack!);
     }
   }
@@ -372,7 +439,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       _saveCurrentState();
     }
   }
