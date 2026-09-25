@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:spotifree/l10n/app_localizations.dart';
 import 'package:spotifree/models/album.dart';
@@ -28,7 +29,38 @@ class AuthenticatedWrapper extends StatefulWidget {
 
 class _AuthenticatedWrapperState extends State<AuthenticatedWrapper> {
   int _selectedIndex = 0;
+  final List<int> _tabHistory = [0];
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  static const _tabRoutes = ['/home', '/library', '/search', '/profile'];
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    if (_tabHistory.isEmpty || _tabHistory.last != _selectedIndex) {
+      _tabHistory.add(_selectedIndex);
+    }
+    setState(() => _selectedIndex = index);
+    _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+      _tabRoutes[index],
+      (route) => false,
+    );
+  }
+
+  Future<void> _onBackPressed() async {
+    final popped = await _navigatorKey.currentState?.maybePop() ?? false;
+    if (popped || !mounted) return;
+    if (_tabHistory.length > 1) {
+      _tabHistory.removeLast();
+      final index = _tabHistory.last;
+      setState(() => _selectedIndex = index);
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        _tabRoutes[index],
+        (route) => false,
+      );
+    } else {
+      await SystemNavigator.pop();
+    }
+  }
 
   @override
   void initState() {
@@ -62,7 +94,12 @@ Widget build(BuildContext context) {
   final t = AppLocalizations.of(context)!;
   final tabs = ["SpotiFree", t.library, t.search, t.profile];
 
-  return Scaffold(
+  return PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) _onBackPressed();
+    },
+    child: Scaffold(
     body: Stack(
       children: [
         Column(
@@ -74,10 +111,7 @@ Widget build(BuildContext context) {
                 child: Row(
                   children: [
                     GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedIndex = 0);
-                        _navigatorKey.currentState?.pushNamedAndRemoveUntil('/home', (route) => false);
-                      },
+                      onTap: () => _selectTab(0),
                       child: Text(
                         tabs[_selectedIndex],
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
@@ -141,14 +175,7 @@ Widget build(BuildContext context) {
                   unselectedItemColor: Colors.grey,
                   type: BottomNavigationBarType.fixed,
                   currentIndex: _selectedIndex,
-                  onTap: (index) {
-                    setState(() => _selectedIndex = index);
-                    final routeName = ['/home', '/library', '/search', '/profile'][index];
-                    _navigatorKey.currentState?.pushNamedAndRemoveUntil(
-                      routeName,
-                      (route) => false,
-                    );
-                  },
+                  onTap: _selectTab,
                   items: [
                     BottomNavigationBarItem(icon: Icon(Icons.home), label: t.home),
                     BottomNavigationBarItem(icon: Icon(Icons.library_music), label: t.library),
@@ -161,6 +188,7 @@ Widget build(BuildContext context) {
           ),
         ),
       ],
+    ),
     ),
   );
 }}
