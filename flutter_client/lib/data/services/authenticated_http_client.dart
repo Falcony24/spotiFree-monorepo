@@ -52,8 +52,12 @@ class AuthenticatedHttpClient {
       if (refreshed) {
         return _request(request, retries: retries - 1);
       } else {
-        await authService.logout();
-        throw UnauthorizedException();
+        final token = await authService.getAccessToken();
+        if (token == null) {
+          await authService.logout();
+          throw UnauthorizedException();
+        }
+        throw Exception('Token refresh failed (transient) — please retry');
       }
     }
     return response;

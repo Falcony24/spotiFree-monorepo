@@ -84,12 +84,14 @@ class AuthService {
         final data = jsonDecode(response.body);
         await saveTokens(data['accessToken'], data['refreshToken']);
         return true;
-      } else {
+      } else if (response.statusCode == 400 ||
+          response.statusCode == 401 ||
+          response.statusCode == 403) {
         await clearTokens();
         return false;
       }
+      return false;
     } catch (e) {
-      await clearTokens();
       return false;
     }
   }
