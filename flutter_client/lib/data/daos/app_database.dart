@@ -47,26 +47,8 @@ class AppDatabase {
     return await _databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 3) {
-            await db.execute('DROP TABLE IF EXISTS playlist_tracks');
-            await db.execute('''
-              CREATE TABLE playlist_tracks (
-                playlist_id TEXT,
-                track_id TEXT,
-                position INTEGER,
-                PRIMARY KEY (playlist_id, track_id)
-              )
-            ''');
-            await db.execute(
-                'CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist_id ON playlist_tracks(playlist_id)');
-          }
-          if (oldVersion < 4) {
-            await db.execute(
-                'ALTER TABLE playlists ADD COLUMN synced INTEGER DEFAULT 1');
-          }
-        },
+        version: 1,
+        onDowngrade: onDatabaseDowngradeDelete,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE downloaded_tracks (
@@ -133,7 +115,10 @@ class AppDatabase {
               action TEXT NOT NULL,
               entity_id TEXT,
               payload TEXT,
-              created_at INTEGER NOT NULL
+              created_at INTEGER NOT NULL,
+              attempts INTEGER DEFAULT 0,
+              last_attempt_at INTEGER,
+              last_error TEXT
             )
           ''');
           await db.execute('''

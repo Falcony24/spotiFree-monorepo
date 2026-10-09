@@ -58,9 +58,45 @@ class OfflineStorage {
   Future<bool> isTrackDownloaded(String trackId) =>
       _matrix.downloadedTracks.isTrackDownloaded(trackId);
 
+  Future<void> ensureTrackMetadata(Track track) =>
+      _matrix.downloadedTracks.ensureTrackMetadata(track);
+
   // -- playlists -----------------------------------------------------------
   Future<void> insertPlaylist(Playlist playlist) =>
       _matrix.playlist.insertPlaylist(playlist);
+
+  Future<Playlist> createPlaylistLocal(String name,
+          {String? description, bool isPublic = false}) =>
+      _matrix.playlist.createPlaylistLocal(name,
+          description: description, isPublic: isPublic);
+
+  Future<Map<String, dynamic>?> getPlaylistRow(String id) =>
+      _matrix.playlist.getPlaylistRow(id);
+
+  Future<bool> hasPendingPlaylistChange(String id) =>
+      _matrix.playlist.hasPendingPlaylistChange(id);
+
+  Future<void> markServerSeen(String id, int? serverUpdatedAt) =>
+      _matrix.playlist.markServerSeen(id, serverUpdatedAt);
+
+  Future<void> alignTimestampsToServer(String id, int serverUpdatedAt) =>
+      _matrix.playlist.alignTimestampsToServer(id, serverUpdatedAt);
+
+  Future<void> updatePlaylistLocal(
+    String id, {
+    String? name,
+    String? description,
+    bool? isPublic,
+    List<String>? trackIds,
+  }) =>
+      _matrix.playlist.updatePlaylistLocal(id,
+          name: name,
+          description: description,
+          isPublic: isPublic,
+          trackIds: trackIds);
+
+  Future<void> enqueuePlaylistSnapshot(String id) =>
+      _matrix.playlist.enqueuePlaylistSnapshot(id);
 
   Future<List<Playlist>> getAllPlaylists() => _matrix.playlist.getAllPlaylists();
 
@@ -129,8 +165,22 @@ class OfflineStorage {
       _matrix.syncQueue.addToSyncQueue(entityType, action, entityId,
           payload: payload);
 
-  Future<List<Map<String, dynamic>>> getPendingSyncItems() =>
-      _matrix.syncQueue.getPendingSyncItems();
+  Future<List<Map<String, dynamic>>> getPendingSyncItems({
+    int? maxAttempts,
+    Duration? backoffBase,
+    DateTime? now,
+  }) =>
+      _matrix.syncQueue.getPendingSyncItems(
+          maxAttempts: maxAttempts, backoffBase: backoffBase, now: now);
+
+  Future<List<Map<String, dynamic>>> getFailedSyncItems(int maxAttempts) =>
+      _matrix.syncQueue.getFailedSyncItems(maxAttempts);
+
+  Future<void> recordSyncFailure(int id, String error) =>
+      _matrix.syncQueue.recordSyncFailure(id, error);
+
+  Future<void> resetSyncAttempts(int id) =>
+      _matrix.syncQueue.resetSyncAttempts(id);
 
   Future<void> removeSyncItem(int id) => _matrix.syncQueue.removeSyncItem(id);
 
