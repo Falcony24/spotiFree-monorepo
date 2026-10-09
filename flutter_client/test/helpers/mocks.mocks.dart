@@ -1232,9 +1232,101 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<bool>);
 
   @override
+  _i9.Future<void> ensureTrackMetadata(_i16.Track? track) =>
+      (super.noSuchMethod(
+            Invocation.method(#ensureTrackMetadata, [track]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
   _i9.Future<void> insertPlaylist(_i5.Playlist? playlist) =>
       (super.noSuchMethod(
             Invocation.method(#insertPlaylist, [playlist]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<_i5.Playlist> createPlaylistLocal(
+    String? name, {
+    String? description,
+    bool? isPublic = false,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #createPlaylistLocal,
+              [name],
+              {#description: description, #isPublic: isPublic},
+            ),
+            returnValue: _i9.Future<_i5.Playlist>.value(
+              _FakePlaylist_9(
+                this,
+                Invocation.method(
+                  #createPlaylistLocal,
+                  [name],
+                  {#description: description, #isPublic: isPublic},
+                ),
+              ),
+            ),
+          )
+          as _i9.Future<_i5.Playlist>);
+
+  @override
+  _i9.Future<Map<String, dynamic>?> getPlaylistRow(String? id) =>
+      (super.noSuchMethod(
+            Invocation.method(#getPlaylistRow, [id]),
+            returnValue: _i9.Future<Map<String, dynamic>?>.value(),
+          )
+          as _i9.Future<Map<String, dynamic>?>);
+
+  @override
+  _i9.Future<bool> hasPendingPlaylistChange(String? id) =>
+      (super.noSuchMethod(
+            Invocation.method(#hasPendingPlaylistChange, [id]),
+            returnValue: _i9.Future<bool>.value(false),
+          )
+          as _i9.Future<bool>);
+
+  @override
+  _i9.Future<void> markServerSeen(String? id, int? serverUpdatedAt) =>
+      (super.noSuchMethod(
+            Invocation.method(#markServerSeen, [id, serverUpdatedAt]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<void> updatePlaylistLocal(
+    String? id, {
+    String? name,
+    String? description,
+    bool? isPublic,
+    List<String>? trackIds,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #updatePlaylistLocal,
+              [id],
+              {
+                #name: name,
+                #description: description,
+                #isPublic: isPublic,
+                #trackIds: trackIds,
+              },
+            ),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<void> enqueuePlaylistSnapshot(String? id) =>
+      (super.noSuchMethod(
+            Invocation.method(#enqueuePlaylistSnapshot, [id]),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
@@ -1365,6 +1457,14 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<String?>);
 
   @override
+  _i9.Future<bool> isAlbumLiked(String? albumId) =>
+      (super.noSuchMethod(
+            Invocation.method(#isAlbumLiked, [albumId]),
+            returnValue: _i9.Future<bool>.value(false),
+          )
+          as _i9.Future<bool>);
+
+  @override
   _i9.Future<void> addLikedArtist(String? favoriteId, _i8.Artist? artist) =>
       (super.noSuchMethod(
             Invocation.method(#addLikedArtist, [favoriteId, artist]),
@@ -1399,6 +1499,14 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<String?>);
 
   @override
+  _i9.Future<dynamic> isArtistLiked(String? artistId) =>
+      (super.noSuchMethod(
+            Invocation.method(#isArtistLiked, [artistId]),
+            returnValue: _i9.Future<dynamic>.value(),
+          )
+          as _i9.Future<dynamic>);
+
+  @override
   _i9.Future<void> addToSyncQueue(
     String? entityType,
     String? action,
@@ -1417,14 +1525,50 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<void>);
 
   @override
-  _i9.Future<List<Map<String, dynamic>>> getPendingSyncItems() =>
+  _i9.Future<List<Map<String, dynamic>>> getPendingSyncItems({
+    int? maxAttempts,
+    Duration? backoffBase,
+    DateTime? now,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#getPendingSyncItems, []),
+            Invocation.method(#getPendingSyncItems, [], {
+              #maxAttempts: maxAttempts,
+              #backoffBase: backoffBase,
+              #now: now,
+            }),
             returnValue: _i9.Future<List<Map<String, dynamic>>>.value(
               <Map<String, dynamic>>[],
             ),
           )
           as _i9.Future<List<Map<String, dynamic>>>);
+
+  @override
+  _i9.Future<List<Map<String, dynamic>>> getFailedSyncItems(int? maxAttempts) =>
+      (super.noSuchMethod(
+            Invocation.method(#getFailedSyncItems, [maxAttempts]),
+            returnValue: _i9.Future<List<Map<String, dynamic>>>.value(
+              <Map<String, dynamic>>[],
+            ),
+          )
+          as _i9.Future<List<Map<String, dynamic>>>);
+
+  @override
+  _i9.Future<void> recordSyncFailure(int? id, String? error) =>
+      (super.noSuchMethod(
+            Invocation.method(#recordSyncFailure, [id, error]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<void> resetSyncAttempts(int? id) =>
+      (super.noSuchMethod(
+            Invocation.method(#resetSyncAttempts, [id]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
 
   @override
   _i9.Future<void> removeSyncItem(int? id) =>
@@ -1436,9 +1580,18 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<void>);
 
   @override
-  _i9.Future<void> clearAll() =>
+  _i9.Future<void> stageForSync(String? table) =>
       (super.noSuchMethod(
-            Invocation.method(#clearAll, []),
+            Invocation.method(#stageForSync, [table]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<void> removeStaleAfterSync(String? table, String? idColumn) =>
+      (super.noSuchMethod(
+            Invocation.method(#removeStaleAfterSync, [table, idColumn]),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
@@ -1474,34 +1627,9 @@ class MockOfflineStorage extends _i1.Mock implements _i22.OfflineStorage {
           as _i9.Future<void>);
 
   @override
-  _i9.Future<bool> isAlbumLiked(String? albumId) =>
+  _i9.Future<void> clearAll() =>
       (super.noSuchMethod(
-            Invocation.method(#isAlbumLiked, [albumId]),
-            returnValue: _i9.Future<bool>.value(false),
-          )
-          as _i9.Future<bool>);
-
-  @override
-  _i9.Future<dynamic> isArtistLiked(String? artistId) =>
-      (super.noSuchMethod(
-            Invocation.method(#isArtistLiked, [artistId]),
-            returnValue: _i9.Future<dynamic>.value(),
-          )
-          as _i9.Future<dynamic>);
-
-  @override
-  _i9.Future<void> stageForSync(String? table) =>
-      (super.noSuchMethod(
-            Invocation.method(#stageForSync, [table]),
-            returnValue: _i9.Future<void>.value(),
-            returnValueForMissingStub: _i9.Future<void>.value(),
-          )
-          as _i9.Future<void>);
-
-  @override
-  _i9.Future<void> removeStaleAfterSync(String? table, String? idColumn) =>
-      (super.noSuchMethod(
-            Invocation.method(#removeStaleAfterSync, [table, idColumn]),
+            Invocation.method(#clearAll, []),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
@@ -1849,12 +1977,13 @@ class MockIPlaylistRepository extends _i1.Mock
     String? name, {
     String? description,
     bool? isPublic = false,
+    _i25.DataSource? source = _i25.DataSource.remote,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
               #createPlaylist,
               [name],
-              {#description: description, #isPublic: isPublic},
+              {#description: description, #isPublic: isPublic, #source: source},
             ),
             returnValue: _i9.Future<_i5.Playlist>.value(
               _FakePlaylist_9(
@@ -1862,7 +1991,11 @@ class MockIPlaylistRepository extends _i1.Mock
                 Invocation.method(
                   #createPlaylist,
                   [name],
-                  {#description: description, #isPublic: isPublic},
+                  {
+                    #description: description,
+                    #isPublic: isPublic,
+                    #source: source,
+                  },
                 ),
               ),
             ),
@@ -1870,13 +2003,53 @@ class MockIPlaylistRepository extends _i1.Mock
           as _i9.Future<_i5.Playlist>);
 
   @override
-  _i9.Future<void> deletePlaylist(String? playlistId) =>
+  _i9.Future<void> deletePlaylist(
+    String? playlistId, {
+    _i25.DataSource? source = _i25.DataSource.remote,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#deletePlaylist, [playlistId]),
+            Invocation.method(#deletePlaylist, [playlistId], {#source: source}),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
           as _i9.Future<void>);
+
+  @override
+  _i9.Future<_i5.Playlist> updatePlaylist(
+    String? playlistId, {
+    String? name,
+    String? description,
+    bool? isPublic,
+    _i25.DataSource? source = _i25.DataSource.remote,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #updatePlaylist,
+              [playlistId],
+              {
+                #name: name,
+                #description: description,
+                #isPublic: isPublic,
+                #source: source,
+              },
+            ),
+            returnValue: _i9.Future<_i5.Playlist>.value(
+              _FakePlaylist_9(
+                this,
+                Invocation.method(
+                  #updatePlaylist,
+                  [playlistId],
+                  {
+                    #name: name,
+                    #description: description,
+                    #isPublic: isPublic,
+                    #source: source,
+                  },
+                ),
+              ),
+            ),
+          )
+          as _i9.Future<_i5.Playlist>);
 
   @override
   _i9.Future<Map<String, dynamic>> getPlaylistDetail(
@@ -1896,9 +2069,17 @@ class MockIPlaylistRepository extends _i1.Mock
           as _i9.Future<Map<String, dynamic>>);
 
   @override
-  _i9.Future<void> addTrackToPlaylist(String? playlistId, String? trackMbid) =>
+  _i9.Future<void> addTrackToPlaylist(
+    String? playlistId,
+    String? trackMbid, {
+    _i25.DataSource? source = _i25.DataSource.remote,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#addTrackToPlaylist, [playlistId, trackMbid]),
+            Invocation.method(
+              #addTrackToPlaylist,
+              [playlistId, trackMbid],
+              {#source: source},
+            ),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
@@ -1907,13 +2088,15 @@ class MockIPlaylistRepository extends _i1.Mock
   @override
   _i9.Future<void> removeTrackFromPlaylist(
     String? playlistId,
-    String? trackMbid,
-  ) =>
+    String? trackMbid, {
+    _i25.DataSource? source = _i25.DataSource.remote,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#removeTrackFromPlaylist, [
-              playlistId,
-              trackMbid,
-            ]),
+            Invocation.method(
+              #removeTrackFromPlaylist,
+              [playlistId, trackMbid],
+              {#source: source},
+            ),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )

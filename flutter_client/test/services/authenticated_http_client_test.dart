@@ -63,8 +63,13 @@ void main() {
     expect(calls, 2);
   });
 
-  test('throws UnauthorizedException when refresh fails', () async {
-    when(authService.getAccessToken()).thenAnswer((_) async => 'token');
+  test('throws UnauthorizedException when session is invalidated', () async {
+    // Refresh failed and tokens were cleared by the server rejection.
+    var tokenCalls = 0;
+    when(authService.getAccessToken()).thenAnswer((_) async {
+      tokenCalls++;
+      return tokenCalls == 1 ? 'token' : null;
+    });
     when(authService.refreshToken()).thenAnswer((_) async => false);
     when(authService.logout()).thenAnswer((_) async {});
     when(client.get(any, headers: anyNamed('headers')))
@@ -74,6 +79,19 @@ void main() {
         httpClient.get(Uri.parse('http://test/api/x')),
         throwsA(isA<UnauthorizedException>()));
     verify(authService.logout()).called(1);
+  });
+
+  test('throws transient error (no logout) when refresh fails but tokens kept',
+      () async {
+    when(authService.getAccessToken()).thenAnswer((_) async => 'token');
+    when(authService.refreshToken()).thenAnswer((_) async => false);
+    when(client.get(any, headers: anyNamed('headers')))
+        .thenAnswer((_) async => response(401));
+
+    await expectLater(
+        httpClient.get(Uri.parse('http://test/api/x')),
+        throwsA(isA<Exception>()));
+    verifyNever(authService.logout());
   });
 
   test('does not retry on non-401 error', () async {

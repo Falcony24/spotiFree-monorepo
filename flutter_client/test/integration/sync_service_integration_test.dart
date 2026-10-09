@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:spotifree/data/services/offline_storage.dart';
 import 'package:spotifree/data/services/sync_service.dart';
 import 'package:spotifree/models/playlist.dart';
+import 'package:spotifree/models/track.dart';
 
 import '../helpers/mocks.mocks.dart';
 import '../helpers/test_fixtures.dart';
@@ -25,6 +26,7 @@ void main() {
       favoritesService: favoritesService,
       playlistsService: playlistsService,
       albumsService: albumsService,
+      backoffBase: Duration.zero,
     );
     service.isOfflineMode = isOfflineMode;
     return service;
@@ -123,6 +125,73 @@ void main() {
       expect(pending.map((p) => p['entity_id']), contains('mb-bad'));
       expect(pending.map((p) => p['entity_id']), isNot(contains('mb-good')));
     });
+
+    test('failed item records attempts and error', () async {
+      await storage.addToSyncQueue('liked_track', 'add', 'mb-bad');
+      when(favoritesService.likeTrack('mb-bad'))
+          .thenThrow(Exception('server exploded'));
+
+      await buildService().syncAll();
+
+      final pending = await storage.getPendingSyncItems();
+      expect(pending, hasLength(1));
+      expect(pending.first['attempts'], 1);
+      expect(pending.first['last_error'], contains('server exploded'));
+      expect(pending.first['last_attempt_at'], isNotNull);
+    });
+
+    test('backoff skips recently failed items', () async {
+      await storage.addToSyncQueue('liked_track', 'add', 'mb-bad');
+      when(favoritesService.likeTrack('mb-bad')).thenThrow(Exception('boom'));
+
+      final service = buildService();
+      await service.syncAll();
+      // Second sync immediately after: backoff not yet elapsed (uses the
+      // real 30s backoff base on a fresh service), so no second attempt.
+      final backoffService = SyncService(
+        storage: storage,
+        favoritesService: favoritesService,
+        playlistsService: playlistsService,
+        albumsService: albumsService,
+      );
+      await backoffService.syncAll();
+
+      verify(favoritesService.likeTrack('mb-bad')).called(1);
+    });
+
+    test('item is quarantined after maxAttempts and not retried', () async {
+      await storage.addToSyncQueue('liked_track', 'add', 'mb-bad');
+      when(favoritesService.likeTrack('mb-bad')).thenThrow(Exception('boom'));
+
+      final service = buildService();
+      for (var i = 0; i < SyncService.maxAttempts; i++) {
+        await service.syncAll();
+      }
+
+      expect(service.failedItemCount, 1);
+
+      // Further syncs skip the quarantined item entirely.
+      clearInteractions(favoritesService);
+      await service.syncAll();
+      verifyNever(favoritesService.likeTrack(any));
+    });
+
+    test('retryFailedItems resets attempts and replays successfully',
+        () async {
+      await storage.addToSyncQueue('liked_track', 'add', 'mb-flaky');
+      when(favoritesService.likeTrack('mb-flaky'))
+          .thenThrow(Exception('boom'));
+
+      final service = buildService();
+      await service.syncAll();
+
+      when(favoritesService.likeTrack('mb-flaky'))
+          .thenAnswer((_) async => {'id': 'fav-ok'});
+      await service.retryFailedItems();
+
+      expect(await storage.getPendingSyncItems(), isEmpty);
+      expect(service.failedItemCount, 0);
+    });
   });
 
   group('pull remote data', () {
@@ -205,6 +274,129 @@ void main() {
 
       final tracks = await storage.getPlaylistTracks('p1');
       expect(tracks.map((t) => t.id), contains('mb-track-1'));
+    });
+  });
+
+  group('playlist last-write-wins', () {
+    final now = DateTime.now();
+    final older = now.subtract(const Duration(hours: 2));
+    final newer = now.subtract(const Duration(hours: 1));
+
+    void stubFavorites() {
+      when(favoritesService.getLikedTracks())
+          .thenAnswer((_) async => <Map<String, dynamic>>[]);
+      when(favoritesService.getLikedAlbums())
+          .thenAnswer((_) async => <Map<String, dynamic>>[]);
+      when(favoritesService.getLikedArtists())
+          .thenAnswer((_) async => <Map<String, dynamic>>[]);
+    }
+
+    test('server newer than local — server state wins', () async {
+      await storage.insertPlaylist(
+          playlist(id: 'p1', name: 'Old', updatedAt: older));
+      stubFavorites();
+      when(playlistsService.getPlaylists(limit: 1000)).thenAnswer((_) async =>
+          {'data': [playlist(id: 'p1', name: 'New', updatedAt: newer)]});
+      when(playlistsService.getPlaylistDetail('p1')).thenAnswer(
+          (_) async => {'playlist': playlist(id: 'p1'), 'tracks': <Track>[]});
+
+      await buildService().syncAll();
+
+      final row = await storage.getPlaylistRow('p1');
+      expect(row!['name'], 'New');
+      expect(row['server_updated_at'], newer.millisecondsSinceEpoch);
+    });
+
+    test('local newer than server — local kept, snapshot enqueued', () async {
+      await storage.insertPlaylist(
+          playlist(id: 'p1', name: 'Local', updatedAt: newer));
+      stubFavorites();
+      when(playlistsService.getPlaylists(limit: 1000)).thenAnswer((_) async =>
+          {'data': [playlist(id: 'p1', name: 'Server', updatedAt: older)]});
+
+      await buildService().syncAll();
+
+      final row = await storage.getPlaylistRow('p1');
+      expect(row!['name'], 'Local');
+      final queue = await storage.getPendingSyncItems();
+      expect(queue, hasLength(1));
+      expect(queue.first['action'], 'update');
+      expect(queue.first['entity_id'], 'p1');
+    });
+
+    test('pending local change is never overwritten by pull', () async {
+      await storage.insertPlaylist(playlist(id: 'p1', name: 'Original'));
+      await storage.updatePlaylistLocal('p1', name: 'Local Edit');
+      stubFavorites();
+      when(playlistsService.getPlaylists(limit: 1000)).thenAnswer((_) async =>
+          {'data': [playlist(id: 'p1', name: 'Server', updatedAt: newer)]});
+
+      // Give the queued update a failing service so it stays pending.
+      when(playlistsService.updatePlaylist('p1',
+              name: 'Local Edit', description: null, isPublic: false))
+          .thenThrow(Exception('offline-ish'));
+
+      await buildService().syncAll();
+
+      final row = await storage.getPlaylistRow('p1');
+      expect(row!['name'], 'Local Edit');
+    });
+
+    test('push replays playlist update snapshot as metadata + track diff',
+        () async {
+      await storage.insertPlaylist(playlist(id: 'p1', name: 'P1'));
+      await storage.savePlaylistTracks('p1', [track(id: 't-a'), track(id: 't-c')]);
+      await storage.updatePlaylistLocal('p1',
+          name: 'Renamed', trackIds: ['t-a', 't-b']);
+
+      when(playlistsService.updatePlaylist('p1',
+              name: 'Renamed', description: null, isPublic: false))
+          .thenAnswer((_) async => playlist(id: 'p1', name: 'Renamed',
+              updatedAt: newer));
+      when(playlistsService.getPlaylistDetail('p1')).thenAnswer((_) async =>
+          {'playlist': playlist(id: 'p1'), 'tracks': [track(id: 't-a'), track(id: 't-c')]});
+      when(playlistsService.removeTrackFromPlaylist('p1', 't-c'))
+          .thenAnswer((_) async {});
+      when(playlistsService.addTrackToPlaylist('p1', 't-b'))
+          .thenAnswer((_) async {});
+      when(playlistsService.reorderPlaylistTracks('p1', any))
+          .thenAnswer((_) async {});
+      stubFavorites();
+      // Pull phase returns the converged playlist with the server's stamp.
+      when(playlistsService.getPlaylists(limit: 1000)).thenAnswer((_) async =>
+          {'data': [playlist(id: 'p1', name: 'Renamed', updatedAt: newer)]});
+
+      await buildService().syncAll();
+
+      verify(playlistsService.updatePlaylist('p1',
+          name: 'Renamed', description: null, isPublic: false));
+      verify(playlistsService.removeTrackFromPlaylist('p1', 't-c'));
+      verify(playlistsService.addTrackToPlaylist('p1', 't-b'));
+      verify(playlistsService.reorderPlaylistTracks('p1', any));
+      // Queue fully consumed — the only remaining state is server-seen local.
+      expect(await storage.getPendingSyncItems(), isEmpty);
+      final row = await storage.getPlaylistRow('p1');
+      expect(row!['server_updated_at'], newer.millisecondsSinceEpoch);
+    });
+
+    test('repeated offline edits keep only the latest snapshot', () async {
+      await storage.insertPlaylist(playlist(id: 'p1', name: 'P1'));
+      await storage.updatePlaylistLocal('p1', name: 'Edit 1');
+      await storage.updatePlaylistLocal('p1', name: 'Edit 2');
+
+      final queue = await storage.getPendingSyncItems();
+      expect(queue, hasLength(1));
+      expect(queue.first['payload'], contains('Edit 2'));
+    });
+
+    test('delete supersedes queued update snapshots', () async {
+      await storage.insertPlaylist(playlist(id: 'p1', name: 'P1'));
+      await storage.updatePlaylistLocal('p1', name: 'Edit');
+      await storage.markPlaylistAsDeleted('p1');
+
+      final queue = await storage.getPendingSyncItems();
+      expect(queue, hasLength(1));
+      expect(queue.first['action'], 'delete');
     });
   });
 

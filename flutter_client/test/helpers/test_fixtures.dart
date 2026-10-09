@@ -81,5 +81,7 @@ Playlist playlist({
   String name = 'Test Playlist',
   bool isPublic = false,
   int userId = 1,
+  DateTime? updatedAt,
 }) =>
-    Playlist(id: id, name: name, isPublic: isPublic, userId: userId);
+    Playlist(
+        id: id, name: name, isPublic: isPublic, userId: userId, updatedAt: updatedAt);
