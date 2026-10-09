@@ -61,6 +61,19 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 
 StreamSubscription? _syncSubscription;
 final SyncService _sharedSyncService = SyncService();
+bool _startupSyncTriggered = false;
+
+Future<void> _triggerStartupSync() async {
+  if (_startupSyncTriggered) return;
+  _startupSyncTriggered = true;
+  try {
+    if (await InternetConnectionChecker().hasConnection) {
+      await _sharedSyncService.syncAll();
+    }
+  } catch (e) {
+    debugPrint('Startup sync failed: $e');
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -266,6 +279,8 @@ class MyApp extends StatelessWidget {
         ),
 
         ChangeNotifierProvider.value(value: playerProvider),
+
+        ChangeNotifierProvider<SyncService>.value(value: _sharedSyncService),
       ],
       child: MaterialApp(
         title: 'SpotiFree',
@@ -311,7 +326,11 @@ class MyApp extends StatelessWidget {
                   ),
                 );
               }
-              return auth.isAuthenticated ? const AuthenticatedWrapper() : const LoginScreen();
+              if (auth.isAuthenticated) {
+                _triggerStartupSync();
+                return const AuthenticatedWrapper();
+              }
+              return const LoginScreen();
             },
           ),
           '/register': (context) => const RegisterScreen(),
