@@ -10,6 +10,7 @@ import 'package:spotifree/widgets/track_tile.dart';
 import 'package:spotifree/providers/album_detail_provider.dart';
 import 'package:spotifree/providers/player_provider.dart';
 import 'package:spotifree/providers/mode_provider.dart';
+import 'package:spotifree/providers/downloaded_tracks_provider.dart';
 import 'package:spotifree/domain/usecases/get_album_tracks_use_case.dart';
 import 'package:spotifree/domain/usecases/get_album_metadata_use_case.dart';
 import 'package:spotifree/data/repositories/album_repository.dart';
@@ -147,6 +148,7 @@ class _AlbumDetailScreenContentState extends State<AlbumDetailScreenContent> {
       barrierDismissible: false,
       builder: (ctx) => DownloadProgressDialog(
         tracks: tracks,
+        playlistId: widget.albumId,
         onComplete: () {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(t.downloaded)),
@@ -169,10 +171,41 @@ class _AlbumDetailScreenContentState extends State<AlbumDetailScreenContent> {
               title: Text(_albumTitle ?? "???"),
               backgroundColor: Colors.black,
               actions: [
-                IconButton(
-                  icon: const Icon(Icons.download),
-                  onPressed:
-                      provider.tracks.isNotEmpty ? () => _downloadAlbum(provider.tracks) : null,
+                Consumer<LikedProvider<Album>>(
+                  builder: (context, likedProvider, child) {
+                    final isLiked = likedProvider.isLiked(widget.albumId);
+                    if (!isLiked) return const SizedBox.shrink();
+                    return FutureBuilder<Map<String, dynamic>?>(
+                      future: Provider.of<DownloadedTracksProvider>(context, listen: false)
+                          .getPlaylistDownloadInfo(widget.albumId),
+                      builder: (context, snapshot) {
+                        final downloadInfo = snapshot.data;
+                        IconData icon;
+                        Color? color;
+                        if (downloadInfo != null) {
+                          final status = downloadInfo['status'] as String?;
+                          if (status == 'complete') {
+                            icon = Icons.check_circle;
+                            color = Colors.green;
+                          } else if (status == 'downloading') {
+                            icon = Icons.download_for_offline;
+                            color = Colors.green;
+                          } else {
+                            icon = Icons.download;
+                            color = Colors.white54;
+                          }
+                        } else {
+                          icon = Icons.download;
+                          color = Colors.white54;
+                        }
+                        return IconButton(
+                          icon: Icon(icon, color: color),
+                          onPressed:
+                              provider.tracks.isNotEmpty ? () => _downloadAlbum(provider.tracks) : null,
+                        );
+                      },
+                    );
+                  },
                 ),
                 if (provider.tracks.isNotEmpty)
                   IconButton(
