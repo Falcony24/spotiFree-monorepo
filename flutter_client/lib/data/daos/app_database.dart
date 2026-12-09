@@ -50,106 +50,130 @@ class AppDatabase {
         version: 1,
         onDowngrade: onDatabaseDowngradeDelete,
         onCreate: (db, version) async {
-          await db.execute('''
-            CREATE TABLE downloaded_tracks (
-              track_id TEXT PRIMARY KEY,
-              file_path TEXT NOT NULL,
-              title TEXT NOT NULL,
-              artist TEXT NOT NULL,
-              duration INTEGER,
-              downloaded_at INTEGER
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE playlists (
-              id TEXT PRIMARY KEY,
-              name TEXT NOT NULL,
-              description TEXT,
-              is_public INTEGER NOT NULL,
-              server_updated_at INTEGER,
-              local_updated_at INTEGER,
-              deleted INTEGER DEFAULT 0,
-              synced INTEGER DEFAULT 1
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE playlist_tracks (
-              playlist_id TEXT,
-              track_id TEXT,
-              position INTEGER,
-              PRIMARY KEY (playlist_id, track_id)
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE liked_tracks (
-              favorite_id TEXT,
-              track_id TEXT PRIMARY KEY,
-              title TEXT,
-              artist TEXT,
-              duration INTEGER,
-              synced INTEGER DEFAULT 1
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE liked_albums (
-              favorite_id TEXT,
-              album_id TEXT PRIMARY KEY,
-              title TEXT,
-              artist TEXT,
-              synced INTEGER DEFAULT 1
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE liked_artists (
-              favorite_id TEXT,
-              artist_id TEXT PRIMARY KEY,
-              name TEXT,
-              sort_name TEXT,
-              synced INTEGER DEFAULT 1
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE sync_queue (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              entity_type TEXT NOT NULL,
-              action TEXT NOT NULL,
-              entity_id TEXT,
-              payload TEXT,
-              created_at INTEGER NOT NULL,
-              attempts INTEGER DEFAULT 0,
-              last_attempt_at INTEGER,
-              last_error TEXT
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE liked_album_tracks (
-              album_id TEXT NOT NULL,
-              track_id TEXT NOT NULL,
-              title TEXT NOT NULL,
-              artist TEXT NOT NULL,
-              duration INTEGER,
-              position INTEGER,
-              PRIMARY KEY (album_id, track_id)
-            )
-          ''');
-
-          await db.execute(
-              'CREATE INDEX idx_playlists_deleted ON playlists(deleted)');
-          await db.execute(
-              'CREATE INDEX idx_playlist_tracks_playlist_id ON playlist_tracks(playlist_id)');
-          await db.execute(
-              'CREATE INDEX idx_liked_tracks_track_id ON liked_tracks(track_id)');
-          await db.execute(
-              'CREATE INDEX idx_liked_albums_album_id ON liked_albums(album_id)');
-          await db.execute(
-              'CREATE INDEX idx_liked_artists_artist_id ON liked_artists(artist_id)');
-          await db.execute(
-              'CREATE INDEX idx_sync_queue_created_at ON sync_queue(created_at)');
-          await db.execute(
-              'CREATE INDEX idx_liked_album_tracks_album_id ON liked_album_tracks(album_id)');
+          await _createTables(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _createPlaylistDownloadsTable(db);
+          }
         },
       ),
     );
+  }
+
+  Future<void> _createTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE downloaded_tracks (
+        track_id TEXT PRIMARY KEY,
+        file_path TEXT NOT NULL,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        duration INTEGER,
+        downloaded_at INTEGER
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE playlists (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_public INTEGER NOT NULL,
+        server_updated_at INTEGER,
+        local_updated_at INTEGER,
+        deleted INTEGER DEFAULT 0,
+        synced INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE playlist_tracks (
+        playlist_id TEXT,
+        track_id TEXT,
+        position INTEGER,
+        PRIMARY KEY (playlist_id, track_id)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE liked_tracks (
+        favorite_id TEXT,
+        track_id TEXT PRIMARY KEY,
+        title TEXT,
+        artist TEXT,
+        duration INTEGER,
+        synced INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE liked_albums (
+        favorite_id TEXT,
+        album_id TEXT PRIMARY KEY,
+        title TEXT,
+        artist TEXT,
+        synced INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE liked_artists (
+        favorite_id TEXT,
+        artist_id TEXT PRIMARY KEY,
+        name TEXT,
+        sort_name TEXT,
+        synced INTEGER DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE sync_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity_type TEXT NOT NULL,
+        action TEXT NOT NULL,
+        entity_id TEXT,
+        payload TEXT,
+        created_at INTEGER NOT NULL,
+        attempts INTEGER DEFAULT 0,
+        last_attempt_at INTEGER,
+        last_error TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE liked_album_tracks (
+        album_id TEXT NOT NULL,
+        track_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        duration INTEGER,
+        position INTEGER,
+        PRIMARY KEY (album_id, track_id)
+      )
+    ''');
+    await _createPlaylistDownloadsTable(db);
+
+    await db.execute(
+        'CREATE INDEX idx_playlists_deleted ON playlists(deleted)');
+    await db.execute(
+        'CREATE INDEX idx_playlist_tracks_playlist_id ON playlist_tracks(playlist_id)');
+    await db.execute(
+        'CREATE INDEX idx_liked_tracks_track_id ON liked_tracks(track_id)');
+    await db.execute(
+        'CREATE INDEX idx_liked_albums_album_id ON liked_albums(album_id)');
+    await db.execute(
+        'CREATE INDEX idx_liked_artists_artist_id ON liked_artists(artist_id)');
+    await db.execute(
+        'CREATE INDEX idx_sync_queue_created_at ON sync_queue(created_at)');
+    await db.execute(
+        'CREATE INDEX idx_liked_album_tracks_album_id ON liked_album_tracks(album_id)');
+  }
+
+  Future<void> _createPlaylistDownloadsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE playlist_downloads (
+        playlist_id TEXT PRIMARY KEY,
+        total_tracks INTEGER NOT NULL DEFAULT 0,
+        downloaded_tracks INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX idx_playlist_downloads_status ON playlist_downloads(status)');
   }
 
   Future<void> clearAll() async {

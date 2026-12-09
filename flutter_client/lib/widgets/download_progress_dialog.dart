@@ -7,11 +7,13 @@ import 'package:provider/provider.dart';
 class DownloadProgressDialog extends StatefulWidget {
   final List<Track> tracks;
   final VoidCallback onComplete;
+  final String? playlistId;
 
   const DownloadProgressDialog({
     super.key,
     required this.tracks,
     required this.onComplete,
+    this.playlistId,
   });
 
   @override
@@ -49,6 +51,7 @@ class _DownloadProgressDialogState extends State<DownloadProgressDialog> {
         onProgress: (c, totalCount) {
           if (mounted) setState(() { completed = c; total = totalCount; });
         },
+        playlistId: widget.playlistId,
       );
       if (mounted) {
         setState(() => isDownloading = false);

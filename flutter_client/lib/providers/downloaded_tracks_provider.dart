@@ -56,26 +56,56 @@ class DownloadedTracksProvider extends ChangeNotifier {
 Future<void> downloadTracks(
   List<Track> tracks, {
   Function(int completed, int total)? onProgress,
+  String? playlistId,
 }) async {  
   int completed = 0;
   int total = tracks.length;
+  
+  if (playlistId != null) {
+    await _storage.setPlaylistDownload(
+      playlistId: playlistId,
+      totalTracks: total,
+      downloadedTracks: 0,
+      status: 'downloading',
+    );
+  }
+  
   for (final track in tracks) {
     if (isDownloaded(track.id)) {
       completed++;
+      if (playlistId != null) {
+        await _storage.incrementPlaylistDownloadedCount(playlistId);
+      }
       onProgress?.call(completed, total);
       continue;
     }
     try {
       await downloadTrack(track);
+      if (playlistId != null) {
+        await _storage.incrementPlaylistDownloadedCount(playlistId);
+      }
     } on PendingException catch (e) {
       await _waitForTask(e.taskId, track);
       await downloadTrack(track);
+      if (playlistId != null) {
+        await _storage.incrementPlaylistDownloadedCount(playlistId);
+      }
     } catch (e) {
       debugPrint('Error downloading ${track.title}: $e');
     }
     completed++;
     onProgress?.call(completed, total);
   }
+  
+  if (playlistId != null) {
+    await _storage.setPlaylistDownload(
+      playlistId: playlistId,
+      totalTracks: total,
+      downloadedTracks: total,
+      status: 'complete',
+    );
+  }
+  
   await loadDownloadedTracks();
 }
 
@@ -110,5 +140,9 @@ Future<void> _waitForTask(int taskId, Track track) async {
     _downloadedTracks.clear();
     _filePaths.clear();
     notifyListeners();
+  }
+
+  Future<Map<String, dynamic>?> getPlaylistDownloadInfo(String playlistId) async {
+    return await _storage.getPlaylistDownload(playlistId);
   }
 }

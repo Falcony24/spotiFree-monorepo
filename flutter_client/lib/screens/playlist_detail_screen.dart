@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:spotifree/models/playlist.dart';
 import 'package:spotifree/providers/playlist_tracks_provider.dart';
 import 'package:spotifree/providers/player_provider.dart';
+import 'package:spotifree/providers/downloaded_tracks_provider.dart';
 import 'package:spotifree/widgets/track_tile.dart';
 
 class PlaylistDetailScreen extends StatefulWidget {
@@ -43,13 +44,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     }
   }
 
-  Future<void> _downloadPlaylist(List<Track> tracks) async {
+  Future<void> _downloadPlaylist(List<Track> tracks, String playlistId) async {
     final t = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => DownloadProgressDialog(
         tracks: tracks,
+        playlistId: playlistId,
         onComplete: () {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(t.downloaded)),
@@ -72,13 +74,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             appBar: _buildAppBar(
               title: widget.playlist.name,
               hasTracks: likedTracks.isNotEmpty,
-              onDownload: () => _downloadPlaylist(likedProvider.objects),
+              onDownload: () => _downloadPlaylist(likedProvider.objects, widget.playlist.id),
               onPlay: () {
                 Provider.of<PlayerProvider>(context, listen: false)
                     .playTracks(likedTracks, startIndex: 0);
               },
               onRefresh: () => likedProvider.fetchLikedObjects(),
               theme: theme,
+              playlistId: widget.playlist.id,
             ),
             body: RefreshIndicator(
               onRefresh: () => likedProvider.fetchLikedObjects(),
@@ -115,13 +118,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           appBar: _buildAppBar(
             title: widget.playlist.name,
             hasTracks: provider.tracks.isNotEmpty,
-            onDownload: () => _downloadPlaylist(provider.tracks),
+            onDownload: () => _downloadPlaylist(provider.tracks, widget.playlist.id),
             onPlay: () {
               Provider.of<PlayerProvider>(context, listen: false)
                   .playTracks(provider.tracks, startIndex: 0);
             },
             onRefresh: _refresh,
             theme: theme,
+            playlistId: widget.playlist.id,
           ),
           body: RefreshIndicator(
             onRefresh: _refresh,
@@ -139,12 +143,38 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     required VoidCallback onPlay,
     required VoidCallback onRefresh,
     required ThemeData theme,
+    required String playlistId,
   }) {
     return AppBar(
       title: Text(title),
       actions: [
         if (hasTracks) ...[
-          IconButton(icon: const Icon(Icons.download), onPressed: onDownload),
+          FutureBuilder<Map<String, dynamic>?>(
+            future: Provider.of<DownloadedTracksProvider>(context, listen: false)
+                .getPlaylistDownloadInfo(playlistId),
+            builder: (context, snapshot) {
+              final downloadInfo = snapshot.data;
+              IconData icon;
+              Color? color;
+              if (downloadInfo != null) {
+                final status = downloadInfo['status'] as String?;
+                if (status == 'complete') {
+                  icon = Icons.check_circle;
+                  color = theme.colorScheme.primary;
+                } else if (status == 'downloading') {
+                  icon = Icons.download_for_offline;
+                  color = theme.colorScheme.primary;
+                } else {
+                  icon = Icons.download;
+                  color = Colors.white54;
+                }
+              } else {
+                icon = Icons.download;
+                color = Colors.white54;
+              }
+              return IconButton(icon: Icon(icon, color: color), onPressed: onDownload);
+            },
+          ),
           IconButton(icon: const Icon(Icons.play_arrow), onPressed: onPlay),
         ],
         IconButton(icon: const Icon(Icons.refresh), onPressed: onRefresh),

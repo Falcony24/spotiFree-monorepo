@@ -6,6 +6,7 @@ import 'package:spotifree/data/daos/liked_album_tracks_dao.dart';
 import 'package:spotifree/data/daos/liked_artist_dao.dart';
 import 'package:spotifree/data/daos/liked_track_dao.dart';
 import 'package:spotifree/data/daos/playlist_dao.dart';
+import 'package:spotifree/data/daos/playlist_download_dao.dart';
 import 'package:spotifree/data/daos/sync_queue_dao.dart';
 import 'package:spotifree/data/daos/sync_staging_dao.dart';
 import 'package:spotifree/models/album.dart';
@@ -201,6 +202,32 @@ class OfflineStorage {
   Future<void> removeLikedAlbumTracks(String albumId) =>
       _matrix.likedAlbumTracks.removeLikedAlbumTracks(albumId);
 
+  // -- playlist downloads --------------------------------------------------
+  Future<void> setPlaylistDownload({
+    required String playlistId,
+    required int totalTracks,
+    required int downloadedTracks,
+    required String status,
+  }) =>
+      _matrix.playlistDownload.setPlaylistDownload(
+        playlistId: playlistId,
+        totalTracks: totalTracks,
+        downloadedTracks: downloadedTracks,
+        status: status,
+      );
+
+  Future<void> incrementPlaylistDownloadedCount(String playlistId) =>
+      _matrix.playlistDownload.incrementDownloadedCount(playlistId);
+
+  Future<Map<String, dynamic>?> getPlaylistDownload(String playlistId) =>
+      _matrix.playlistDownload.getPlaylistDownload(playlistId);
+
+  Future<List<Map<String, dynamic>>> getAllPlaylistDownloads() =>
+      _matrix.playlistDownload.getAllPlaylistDownloads();
+
+  Future<void> deletePlaylistDownload(String playlistId) =>
+      _matrix.playlistDownload.deletePlaylistDownload(playlistId);
+
   // -- lifecycle -----------------------------------------------------------
   Future<void> clearAll() => _matrix.database.clearAll();
 }
@@ -216,6 +243,7 @@ class _DaoSet {
     required this.syncQueue,
     required this.syncStaging,
     required this.likedAlbumTracks,
+    required this.playlistDownload,
   });
 
   factory _DaoSet.fromDatabase(AppDatabase database) {
@@ -235,6 +263,7 @@ class _DaoSet {
       syncQueue: syncQueue,
       syncStaging: SyncStagingDao(database),
       likedAlbumTracks: LikedAlbumTracksDao(database),
+      playlistDownload: PlaylistDownloadDao(database),
     );
   }
 
@@ -247,4 +276,5 @@ class _DaoSet {
   final SyncQueueDao syncQueue;
   final SyncStagingDao syncStaging;
   final LikedAlbumTracksDao likedAlbumTracks;
+  final PlaylistDownloadDao playlistDownload;
 }
