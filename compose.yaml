@@ -104,7 +104,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-      minio:
+      rustfs:
         condition: service_started
     environment:
       NODE_ENV: production
@@ -115,13 +115,13 @@ services:
       DB_NAME: ${POSTGRES_DB}
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
-      MINIO_PORT: ${MINIO_PORT}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_BUCKET: ${MINIO_BUCKET}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT}
-      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT}
+      MINIO_ENDPOINT: ${RUSTFS_ENDPOINT}
+      MINIO_PORT: ${RUSTFS_PORT}
+      MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      MINIO_BUCKET: ${RUSTFS_BUCKET}
+      MINIO_PUBLIC_ENDPOINT: ${RUSTFS_PUBLIC_ENDPOINT}
+      MINIO_PUBLIC_PORT: ${RUSTFS_PUBLIC_PORT}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
@@ -139,7 +139,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-      minio:
+      rustfs:
         condition: service_started
     environment:
       NODE_ENV: production
@@ -150,13 +150,13 @@ services:
       DB_NAME: ${POSTGRES_DB}
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
-      MINIO_PORT: ${MINIO_PORT}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_BUCKET: ${MINIO_BUCKET}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT}
-      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT}
+      MINIO_ENDPOINT: ${RUSTFS_ENDPOINT}
+      MINIO_PORT: ${RUSTFS_PORT}
+      MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      MINIO_BUCKET: ${RUSTFS_BUCKET}
+      MINIO_PUBLIC_ENDPOINT: ${RUSTFS_PUBLIC_ENDPOINT}
+      MINIO_PUBLIC_PORT: ${RUSTFS_PUBLIC_PORT}
       JWT_SECRET: ${JWT_SECRET}
     command: npm run worker   
     networks:
@@ -171,21 +171,38 @@ services:
     networks:
       - spotiFree_network
 
-  minio:
-    image: minio/minio
-    container_name: spotiFree_minio
+  rustfs:
+    image: rustfs/rustfs:1.0.5
+    container_name: spotiFree_rustfs
     restart: always
-    command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_OBS_LOGGER_LEVEL: info
+      RUSTFS_OBS_LOG_DIRECTORY: /logs
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
+      - rustfs_logs:/logs
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
     networks:
       - spotiFree_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--connect-timeout", "3", "--max-time", "5", "http://127.0.0.1:9000/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # flutter_client:
   #   build: ./flutter_client
@@ -204,7 +221,8 @@ volumes:
   db_data:
   db_test_data:
   pgadmin_data:
-  minio_data:
+  rustfs_data:
+  rustfs_logs:
 
 networks:
   spotiFree_network:

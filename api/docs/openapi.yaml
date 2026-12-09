@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: spotiFree API
   version: 1.0.0
-  description: Music streaming API backed by MusicBrainz metadata, YouTube downloads and MinIO storage.
+  description: Music streaming API backed by MusicBrainz metadata, YouTube downloads and RustFS storage.
 servers:
   - url: /api
     description: Main API
@@ -464,7 +464,7 @@ paths:
   /health/ready:
     get:
       tags: [health]
-      summary: Readiness probe (checks DB, Redis, MinIO)
+      summary: Readiness probe (checks DB, Redis, storage)
       responses:
         '200': { description: All dependencies healthy }
         '503': { description: One or more dependencies failing }

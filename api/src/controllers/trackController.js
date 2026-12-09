@@ -1,7 +1,7 @@
 import { Recording } from '../models/musicbrainz/index.js';
 import { withCache, TTLS } from '../services/cache/redisClient.js';
 import { DownloadTask } from '../models/index.js';
-import { getPresignedUrl, getObjectStream, getObjectMetadata } from '../services/storage/minioClient.js';
+import { getPresignedUrl, getObjectStream, getObjectMetadata } from '../services/storage/s3Client.js';
 import downloadQueue from '../queues/downloadQueue.js';
 import mime from 'mime-types'; 
 async function getOrCreateTask(trackMbid) {

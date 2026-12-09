@@ -1,16 +1,16 @@
 import './loadEnv.js';
 import downloadQueue, { moveToDeadLetter } from './queues/downloadQueue.js';
 import processDownloadJob from './jobs/processDownload.js';
-import { initBucket } from './services/storage/minioClient.js';
+import { initBucket } from './services/storage/s3Client.js';
 
 console.log('Worker starting...');
 
 const concurrency = parseInt(process.env.DOWNLOAD_CONCURRENCY || '2', 10);
 
 initBucket()
-  .then(() => console.log('MinIO bucket ready'))
+  .then(() => console.log('Storage bucket ready'))
   .catch(err => {
-    console.error('Failed to initialize MinIO bucket:', err);
+    console.error('Failed to initialize storage bucket:', err);
     process.exit(1);
   });
 

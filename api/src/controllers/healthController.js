@@ -1,6 +1,6 @@
 import sequelize from '../config/database.js';
 import redis from '../services/cache/redisClient.js';
-import { internalMinioClient } from '../services/storage/minioClient.js';
+import { internalS3Client } from '../services/storage/s3Client.js';
 
 const CHECK_TIMEOUT_MS = 1000;
 
@@ -20,8 +20,8 @@ const checkRedis = async () => {
   return 'ok';
 };
 
-const checkMinio = async () => {
-  await internalMinioClient.bucketExists(process.env.MINIO_BUCKET || 'audio');
+const checkStorage = async () => {
+  await internalS3Client.bucketExists(process.env.MINIO_BUCKET || 'audio');
   return 'ok';
 };
 
@@ -30,7 +30,7 @@ export const liveness = (req, res) => {
 };
 
 export const readiness = async (req, res) => {
-  const checks = { db: checkDb, redis: checkRedis, minio: checkMinio };
+  const checks = { db: checkDb, redis: checkRedis, storage: checkStorage };
 
   const entries = await Promise.all(
     Object.entries(checks).map(async ([name, check]) => {

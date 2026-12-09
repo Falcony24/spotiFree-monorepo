@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import crypto from 'crypto';
-import { uploadFile } from '../services/storage/minioClient.js';
+import { uploadFile } from '../services/storage/s3Client.js';
 import { Recording, ArtistCreditName, Artist } from '../models/musicbrainz/index.js';
 import { DownloadTask } from '../models/index.js';
 import levenshtein from 'fast-levenshtein';
@@ -94,7 +94,7 @@ export default async function processDownloadJob(job) {
       'x-amz-meta-duration': metadata.duration?.toString() || ''
     });
 
-    console.log(`Uploaded to MinIO: ${objectKey}`);
+    console.log(`Uploaded to storage: ${objectKey}`);
 
     await DownloadTask.update(
       {

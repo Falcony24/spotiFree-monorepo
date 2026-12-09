@@ -1,7 +1,7 @@
 import request from 'supertest';
 import app from '../src/app.js';
 import { User, DownloadTask } from '../src/models/index.js';
-import { uploadBuffer, initBucket, internalMinioClient } from '../src/services/storage/minioClient.js';
+import { uploadBuffer, initBucket, internalS3Client } from '../src/services/storage/s3Client.js';
 import jwt from 'jsonwebtoken';
 
 let authToken;
@@ -25,7 +25,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await DownloadTask.destroy({ where: { track_mbid: [TRACK_MBID, COMPLETED_MBID] } });
   await User.destroy({ where: { id: userId } });
-  await internalMinioClient.removeObject(process.env.MINIO_BUCKET, COMPLETED_OBJECT_KEY).catch(() => {});
+  await internalS3Client.removeObject(process.env.MINIO_BUCKET, COMPLETED_OBJECT_KEY).catch(() => {});
 });
 
 describe('Track Endpoints', () => {

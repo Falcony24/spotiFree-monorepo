@@ -13,8 +13,8 @@ const required = (name) => {
   return value;
 };
 
-export const internalMinioClient = new Client({
-  endPoint: process.env.MINIO_ENDPOINT || 'minio',
+export const internalS3Client = new Client({
+  endPoint: process.env.MINIO_ENDPOINT || 'rustfs',
   port: parseInt(process.env.MINIO_PORT, 10) || 9000,
   useSSL: false,
   accessKey: required('MINIO_ACCESS_KEY'),
@@ -22,7 +22,7 @@ export const internalMinioClient = new Client({
   region: 'us-east-1',
 });
 
-const publicMinioClient = new Client({
+const publicS3Client = new Client({
   endPoint: process.env.MINIO_PUBLIC_ENDPOINT || 'localhost',
   port: parseInt(process.env.MINIO_PUBLIC_PORT, 10) || 9000,
   useSSL: false,
@@ -34,29 +34,29 @@ const publicMinioClient = new Client({
 const BUCKET_NAME = process.env.MINIO_BUCKET || 'audio';
 
 export const initBucket = async () => {
-  const exists = await internalMinioClient.bucketExists(BUCKET_NAME);
+  const exists = await internalS3Client.bucketExists(BUCKET_NAME);
   if (!exists) {
-    await internalMinioClient.makeBucket(BUCKET_NAME);
+    await internalS3Client.makeBucket(BUCKET_NAME);
     console.log(`Bucket '${BUCKET_NAME}' created`);
   }
 };
 
 export const getPresignedUrl = async (objectKey, expires = 24 * 60 * 60) => {
-  return await publicMinioClient.presignedGetObject(BUCKET_NAME, objectKey, expires);
+  return await publicS3Client.presignedGetObject(BUCKET_NAME, objectKey, expires);
 };
 
 export const uploadFile = async (objectKey, filePath, metadata = {}) => {
   const fileStream = createReadStream(filePath);
-  return await internalMinioClient.putObject(BUCKET_NAME, objectKey, fileStream, null, metadata);
+  return await internalS3Client.putObject(BUCKET_NAME, objectKey, fileStream, null, metadata);
 };
 
 export const uploadBuffer = async (objectKey, buffer, metadata = {}) => {
   const stream = Readable.from(buffer);
-  return await internalMinioClient.putObject(BUCKET_NAME, objectKey, stream, buffer.length, metadata);
+  return await internalS3Client.putObject(BUCKET_NAME, objectKey, stream, buffer.length, metadata);
 };
 
 export const getObjectMetadata = async (objectKey) => {
-  const stat = await internalMinioClient.statObject(BUCKET_NAME, objectKey);
+  const stat = await internalS3Client.statObject(BUCKET_NAME, objectKey);
   
   const decodeHeader = (val) => {
     if (!val) return val;
@@ -83,11 +83,11 @@ export const getObjectStream = async (objectKey, rangeHeader) => {
     if (range) {
       const length = range.end !== undefined ? range.end - range.start + 1 : undefined;
       return length !== undefined
-        ? internalMinioClient.getPartialObject(BUCKET_NAME, objectKey, range.start, length)
-        : internalMinioClient.getPartialObject(BUCKET_NAME, objectKey, range.start);
+        ? internalS3Client.getPartialObject(BUCKET_NAME, objectKey, range.start, length)
+        : internalS3Client.getPartialObject(BUCKET_NAME, objectKey, range.start);
     }
   }
-  return internalMinioClient.getObject(BUCKET_NAME, objectKey);
+  return internalS3Client.getObject(BUCKET_NAME, objectKey);
 };
 
 function parseRange(header) {
@@ -98,4 +98,4 @@ function parseRange(header) {
   return { start, end };
 }
 
-export default internalMinioClient;
+export default internalS3Client;

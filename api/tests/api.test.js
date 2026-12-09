@@ -27,10 +27,10 @@ describe('Health checks', () => {
     const res = await request(app).get('/health/ready');
     expect(res.body).toHaveProperty('checks.db');
     expect(res.body).toHaveProperty('checks.redis');
-    expect(res.body).toHaveProperty('checks.minio');
+    expect(res.body).toHaveProperty('checks.storage');
     expect(res.body.checks.db).toBe('ok');
     expect(res.body.checks.redis).toBe('ok');
-    expect(res.body.checks.minio).toBe('ok');
+    expect(res.body.checks.storage).toBe('ok');
     expect(res.statusCode).toBe(200);
     expect(res.body.status).toBe('ok');
   });

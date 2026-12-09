@@ -1,11 +1,11 @@
 import {
-  internalMinioClient,
+  internalS3Client,
   initBucket,
   uploadBuffer,
   getPresignedUrl,
   getObjectMetadata,
   getObjectStream,
-} from '../src/services/storage/minioClient.js';
+} from '../src/services/storage/s3Client.js';
 
 const BUCKET = process.env.MINIO_BUCKET;
 const OBJECT_KEY = 'test/sample-audio.mp3';
@@ -16,13 +16,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await internalMinioClient.removeObject(BUCKET, OBJECT_KEY).catch(() => {});
+  await internalS3Client.removeObject(BUCKET, OBJECT_KEY).catch(() => {});
 });
 
-describe('MinIO storage service', () => {
+describe('S3 storage service', () => {
   it('should create the bucket if missing (idempotent)', async () => {
     await expect(initBucket()).resolves.not.toThrow();
-    const exists = await internalMinioClient.bucketExists(BUCKET);
+    const exists = await internalS3Client.bucketExists(BUCKET);
     expect(exists).toBe(true);
   });
 
