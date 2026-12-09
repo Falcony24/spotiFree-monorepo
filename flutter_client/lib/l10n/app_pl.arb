@@ -64,6 +64,7 @@
   "errorOccurred": "Wystąpił błąd: {playlistName}",
   "emptyList": "Pusta lista",
   "searchOffline": "Wyszukiwanie jest niedostępne w trybie offline. Wyłącz tryb offline, aby kontynuować.",
+  "trackNotAvailableOffline": "Utwór niedostępny w trybie offline. Najpierw go pobierz lub włącz tryb online.",
   "library": "Biblioteka",
   "home": "Home",
   "search": "Szukaj",

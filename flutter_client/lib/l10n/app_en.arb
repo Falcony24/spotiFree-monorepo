@@ -71,6 +71,7 @@
   "errorOccurred": "Error occurred: {playlistName}",
   "emptyList": "Empty list",
   "searchOffline": "Search is unavailable in offline mode. Disable offline mode to continue.",
+  "trackNotAvailableOffline": "Track not available offline. Download it first or go online.",
   "library": "Library",
   "home": "Home",
   "search": "Search",
