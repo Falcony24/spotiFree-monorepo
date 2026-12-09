@@ -1,12 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:spotifree/l10n/app_localizations.dart';
 import 'package:spotifree/providers/liked_provider.dart';
-import 'package:spotifree/widgets/download_button.dart';
 import 'package:provider/provider.dart';
 import 'package:spotifree/models/track.dart';
 import 'package:spotifree/providers/player_provider.dart';
 import 'package:spotifree/providers/playlist_provider.dart';
+import 'package:spotifree/providers/mode_provider.dart';
 import 'package:spotifree/providers/downloaded_tracks_provider.dart';
 
 class TrackTile extends StatelessWidget {
@@ -134,8 +133,11 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final likedProvider = Provider.of<LikedProvider<Track>>(context);
     final isLiked = likedProvider.isLiked(track.id);
+    final modeProvider = Provider.of<ModeProvider>(context);
     final downloadedProvider = Provider.of<DownloadedTracksProvider>(context);
+    final isOffline = modeProvider.isOfflineMode;
     final isDownloaded = downloadedProvider.isDownloaded(track.id);
+    final isPlayable = !isOffline || isDownloaded;
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -143,13 +145,18 @@ class TrackTile extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final showInlineLike = width > 600;
-        final showInlineDownload = width > 600 && !kIsWeb;
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () {
+              if (!isPlayable) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(t.trackNotAvailableOffline)),
+                );
+                return;
+              }
               if (onPlay != null) {
                 onPlay!();
               } else {
@@ -177,11 +184,25 @@ class TrackTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                        Row(
+                          children: [
+                            if (!isPlayable) ...[
+                              const Icon(Icons.cloud_off, color: Colors.grey, size: 16),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                                color: isPlayable
+                                    ? theme.colorScheme.onSurface
+                                    : theme.colorScheme.onSurface.withAlpha(140),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Row(
@@ -203,7 +224,9 @@ class TrackTile extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: theme.colorScheme.onSurface.withAlpha(140),
+                                      color: isPlayable
+                                          ? theme.colorScheme.onSurface.withAlpha(140)
+                                          : theme.colorScheme.onSurface.withAlpha(80),
                                       fontSize: 12,
                                       decoration: track.artistId != null
                                           ? TextDecoration.underline
@@ -217,7 +240,9 @@ class TrackTile extends StatelessWidget {
                               Text(
                                 _formatDuration(Duration(milliseconds: track.duration!)),
                                 style: TextStyle(
-                                  color: theme.colorScheme.onSurface.withAlpha(100),
+                                  color: isPlayable
+                                      ? theme.colorScheme.onSurface.withAlpha(100)
+                                      : theme.colorScheme.onSurface.withAlpha(50),
                                   fontSize: 11,
                                 ),
                               ),
@@ -239,35 +264,6 @@ class TrackTile extends StatelessWidget {
                       onPressed: () => likedProvider.toggleLike(track),
                       visualDensity: VisualDensity.compact,
                     ),
-                  if (showInlineDownload)
-                    DownloadButton(
-                      track: track,
-                      isDownloaded: isDownloaded,
-                      onDownload: () async {
-                        try {
-                          await downloadedProvider.downloadTrack(track);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('${t.download} ${track.title}')),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(t.downloadError(e.toString()))),
-                            );
-                          }
-                        }
-                      },
-                      onDelete: () async {
-                        await downloadedProvider.deleteTrack(track);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('${t.deleteDownloaded} ${track.title}')),
-                          );
-                        }
-                      },
-                    ),
 
                   // More menu
                   PopupMenuButton<String>(
@@ -277,10 +273,6 @@ class TrackTile extends StatelessWidget {
                         _showAddToPlaylistDialog(context);
                       } else if (value == 'like') {
                         likedProvider.toggleLike(track);
-                      } else if (value == 'download') {
-                        isDownloaded
-                            ? downloadedProvider.deleteTrack(track)
-                            : downloadedProvider.downloadTrack(track);
                       }
                     },
                     itemBuilder: (_) {
@@ -297,22 +289,6 @@ class TrackTile extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(isLiked ? t.unlike : t.like),
-                            ],
-                          ),
-                        ));
-                      }
-                      if (!kIsWeb && !showInlineDownload) {
-                        items.add(PopupMenuItem(
-                          value: 'download',
-                          child: Row(
-                            children: [
-                              Icon(
-                                isDownloaded ? Icons.check_circle : Icons.download,
-                                size: 18,
-                                color: isDownloaded ? theme.colorScheme.primary : null,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(isDownloaded ? t.deleteDownloaded : t.download),
                             ],
                           ),
                         ));
