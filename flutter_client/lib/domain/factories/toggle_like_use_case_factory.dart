@@ -7,6 +7,7 @@ import 'package:spotifree/models/album.dart';
 import 'package:spotifree/domain/repositories/i_likeable_entity.dart';
 import 'package:spotifree/models/track.dart';
 import 'package:spotifree/providers/mode_provider.dart';
+import 'package:spotifree/data/services/albums_service.dart';
 
 class ToggleLikeUseCaseFactory {
   static ToggleLikeUseCase<T> create<T extends ILikeableEntity>({
@@ -15,6 +16,7 @@ class ToggleLikeUseCaseFactory {
     OfflineStorage? storage,
   }) {
     final s = storage ?? OfflineStorage();
+    final albumsService = AlbumsService();
     late ToggleLikeStrategy<T> strategy;
 
     if (T == Artist) {
@@ -49,6 +51,11 @@ class ToggleLikeUseCaseFactory {
         syncQueueType: 'liked_album',
         getAddPayload: (item) => (item as Album).toJson().toString(),
         additionalCleanup: (id) => s.removeLikedAlbumTracks(id),
+        fetchTracks: (item) async {
+          final album = item as Album;
+          final tracks = await albumsService.getAlbumTracks(album.id);
+          return tracks;
+        },
       );
     } else {
       throw ArgumentError('Unsupported type: $T');

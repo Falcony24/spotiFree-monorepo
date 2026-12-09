@@ -55,6 +55,12 @@ class ToggleLikeUseCase<T extends ILikeableEntity> implements IToggleLikeUseCase
       );
     }
     await strategy.saveToLocal(newFavId, item);
+    if (!modeProvider.isOfflineMode && strategy.fetchTracks != null) {
+      final tracks = await strategy.fetchTracks!.call(item);
+      if (tracks.isNotEmpty) {
+        await storage.saveLikedAlbumTracks(id, tracks);
+      }
+    }
   }
 
   String _getId(T item) => (item as dynamic).id as String;
