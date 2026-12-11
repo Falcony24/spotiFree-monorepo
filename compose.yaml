@@ -80,7 +80,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ./dumps:/dumps:ro
+      - ./dumps:/dumps
       - ./importer.sh:/importer.sh:ro
     environment:
       PGHOST: db

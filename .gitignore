@@ -1,5 +1,6 @@
 mbdump/
 dumps/
+/importer.log
 
 .env
 flutter_client/lib/l10n/app_localizations.dart
