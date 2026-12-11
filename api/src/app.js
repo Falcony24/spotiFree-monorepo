@@ -3,7 +3,6 @@ import express from 'express';
 import helmet from'helmet';
 import morgan from'morgan';
 import sequelize from './config/database.js';
-import rateLimit from 'express-rate-limit';
 import cors from 'cors';
 
 import authRoutes from'./routes/auth.js';
@@ -16,6 +15,11 @@ import artistRoutes from './routes/artist.js';
 import userRoutes from './routes/users.js';
 
 import errorHandler from'./middlewares/errorHandler.js';
+import {
+  catalogReadLimiter,
+  generalLimiter,
+  readinessLimiter,
+} from './middlewares/rateLimiters.js';
 import { liveness, readiness } from './controllers/healthController.js';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yamljs';
@@ -26,20 +30,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const openapiSpec = YAML.load(path.join(__dirname, '../docs/openapi.yaml'));
 
 const app = express();
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS);
 
-const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'test' ? 100000 : 100,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+app.set(
+  'trust proxy',
+  Number.isInteger(trustProxyHops) && trustProxyHops > 0 ? trustProxyHops : false
+);
 
 app.use(helmet());
 app.use(cors());
-app.use(express.json());
 if (process.env.NODE_ENV !== 'test') app.use(morgan('combined'));
 
 app.use('/api', generalLimiter);
+app.use(express.json({ limit: '32kb' }));
+app.use(['/api/search', '/api/albums', '/api/artists'], catalogReadLimiter);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/playlists', playlistRoutes);
@@ -52,7 +56,7 @@ app.use('/api/me', userRoutes);
 
 app.get('/health', (req, res) => res.send('OK'));
 app.get('/health/live', liveness);
-app.get('/health/ready', readiness);
+app.get('/health/ready', readinessLimiter, readiness);
 
 app.get('/docs/openapi.json', (req, res) => res.json(openapiSpec));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));

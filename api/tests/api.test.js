@@ -39,7 +39,8 @@ describe('Health checks', () => {
 describe('Rate limiting', () => {
   it('applies RateLimit headers to /api routes', async () => {
     const res = await request(app).get('/api/search?q=test');
-    expect(res.headers).toHaveProperty('ratelimit-limit');
+    expect(res.headers).toHaveProperty('ratelimit');
+    expect(res.headers).toHaveProperty('ratelimit-policy');
   });
 });
 

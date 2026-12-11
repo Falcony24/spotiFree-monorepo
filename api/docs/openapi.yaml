@@ -2,7 +2,10 @@ openapi: 3.0.3
 info:
   title: spotiFree API
   version: 1.0.0
-  description: Music streaming API backed by MusicBrainz metadata, YouTube downloads and RustFS storage.
+  description: |
+    Music streaming API backed by MusicBrainz metadata, YouTube downloads and RustFS storage.
+    API quotas return draft-8 RateLimit headers. Throttled responses include Retry-After
+    and a JSON body with error, code, and retryAfter (seconds).
 servers:
   - url: /api
     description: Main API
@@ -19,6 +22,8 @@ components:
       type: object
       properties:
         error: { type: string }
+        code: { type: string }
+        retryAfter: { type: integer, minimum: 1 }
         details:
           type: array
           items:
@@ -87,6 +92,23 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Request or download quota exceeded
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+          description: Seconds to wait before retrying
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DownloadQueueFull:
+      description: Global download backlog is temporarily full
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
 paths:
   /auth/register:
     post:
@@ -110,6 +132,7 @@ paths:
               schema: { $ref: '#/components/schemas/Tokens' }
         '400': { description: Validation failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: Username taken }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/login:
     post:
       tags: [auth]
@@ -131,6 +154,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Tokens' }
         '401': { description: Invalid credentials }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/refresh:
     post:
       tags: [auth]
@@ -141,6 +165,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Tokens' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/logout:
     post:
       tags: [auth]
@@ -174,6 +199,7 @@ paths:
                   albums: { type: object }
                   tracks: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /artists/{mbid}:
     get:
       tags: [artists]
@@ -263,6 +289,8 @@ paths:
                   taskId: { type: integer }
                   status: { type: string }
         '404': { description: Track not found }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/DownloadQueueFull' }
   /tracks/{mbid}/audio:
     get:
       tags: [tracks]
@@ -277,6 +305,8 @@ paths:
         '200': { description: audio/mpeg bytes }
         '202': { description: Download queued/in progress }
         '404': { description: Audio not available }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/DownloadQueueFull' }
   /tracks/tasks/{taskId}:
     get:
       tags: [tracks]
@@ -294,6 +324,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TaskStatus' }
         '404': { description: Task not found }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /playlists:
     get:
       tags: [playlists]
@@ -467,4 +498,5 @@ paths:
       summary: Readiness probe (checks DB, Redis, storage)
       responses:
         '200': { description: All dependencies healthy }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { description: One or more dependencies failing }
