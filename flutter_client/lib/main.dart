@@ -17,7 +17,6 @@ import 'package:spotifree/providers/audio_service_provider.dart';
 import 'package:spotifree/providers/search_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:spotifree/providers/auth_provider.dart';
@@ -77,15 +76,6 @@ Future<void> _triggerStartupSync() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Desktop
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.macOS)) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  }
 
   final playerProvider = PlayerProvider();
   final modeProvider = ModeProvider();

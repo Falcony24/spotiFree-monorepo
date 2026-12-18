@@ -51,7 +51,6 @@ dependencies:
   internet_connection_checker: ^1.0.0+1
   synchronized: ^3.4.0
   flutter_secure_storage: ^9.2.2
-  web: ^1.1.1
   just_audio: ^0.9.42
   audio_service: ^0.18.13
   audio_session: ^0.1.21

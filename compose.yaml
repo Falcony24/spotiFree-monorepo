@@ -233,18 +233,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # flutter_client:
-  #   build: ./flutter_client
-  #   container_name: spotifree_flutter_client
-  #   restart: always
-  #   ports:
-  #     - "8080:80"
-  #   environment:
-  #     - API_URL=http://api:3000/api 
-  #   depends_on:
-  #     - api
-  #   networks:
-  #     - spotiFree_network
+  # flutter_client: mobile-only (Android/iOS); no web/desktop deployment
 
 volumes:
   db_data:
